@@ -1,0 +1,109 @@
+
+package com.growfin.email.controller;
+
+import com.growfin.email.dto.SendEmailResponse;
+import com.growfin.email.enums.EmailStatus;
+import com.growfin.email.exception.GlobalExceptionHandler;
+import com.growfin.email.service.EmailService;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+class EmailControllerTest {
+
+    private EmailService emailService;
+    private MockMvc mockMvc;
+
+    @BeforeEach
+    void setUp() {
+        emailService = mock(EmailService.class);
+
+        EmailController controller = new EmailController(emailService);
+
+        mockMvc = MockMvcBuilders.standaloneSetup(controller)
+                .setControllerAdvice(new GlobalExceptionHandler())
+                .build();
+    }
+
+    @Test
+    void shouldAcceptEmailRequest() throws Exception {
+        when(emailService.sendEmail(any()))
+                .thenReturn(new SendEmailResponse(1L, EmailStatus.QUEUED));
+
+        mockMvc.perform(post("/api/emails")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "recipient": "customer@example.com",
+                                  "templateId": 1,
+                                  "variables": {
+                                    "name": "John",
+                                    "orderId": "ORD-101"
+                                  }
+                                }
+                                """))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.id").value(1))
+                .andExpect(jsonPath("$.status").value("QUEUED"));
+
+        verify(emailService).sendEmail(any());
+    }
+
+    @Test
+    void shouldRejectInvalidRecipient() throws Exception {
+        mockMvc.perform(post("/api/emails")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "recipient": "invalid-email",
+                                  "templateId": 1,
+                                  "variables": {}
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
+
+        verifyNoInteractions(emailService);
+    }
+
+    @Test
+    void shouldRejectMissingTemplateId() throws Exception {
+        mockMvc.perform(post("/api/emails")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "recipient": "customer@example.com",
+                                  "variables": {}
+                                }
+                                """))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(emailService);
+    }
+
+    @Test
+    void shouldReturnNotFoundForUnknownTemplate() throws Exception {
+        when(emailService.sendEmail(any()))
+                .thenThrow(new IllegalArgumentException(
+                        "Template not found with id: 99"));
+
+        mockMvc.perform(post("/api/emails")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "recipient": "customer@example.com",
+                                  "templateId": 99,
+                                  "variables": {}
+                                }
+                                """))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404));
+    }
+}
