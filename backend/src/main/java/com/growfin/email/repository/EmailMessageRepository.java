@@ -1,0 +1,58 @@
+
+package com.growfin.email.repository;
+
+import com.growfin.email.entity.EmailMessage;
+import com.growfin.email.enums.EmailStatus;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import org.springframework.stereotype.Repository;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+@Repository
+public interface EmailMessageRepository
+        extends JpaRepository<EmailMessage, Long> {
+
+    List<EmailMessage> findTop20ByOrderByCreatedAtDesc();
+
+    boolean existsByTemplateIdAndStatus(Long templateId, EmailStatus status);
+
+    @Query("""
+            SELECT e FROM EmailMessage e
+            WHERE (:status IS NULL OR e.status = :status)
+            AND (:recipient IS NULL OR LOWER(e.recipient) LIKE LOWER(CONCAT('%', :recipient, '%')))
+            AND (:fromDate IS NULL OR e.createdAt >= :fromDate)
+            AND (:toDate IS NULL OR e.createdAt <= :toDate)
+            ORDER BY e.createdAt DESC
+            """)
+    Page<EmailMessage> searchEmails(
+            @Param("status") EmailStatus status,
+            @Param("recipient") String recipient,
+            @Param("fromDate") LocalDateTime fromDate,
+            @Param("toDate") LocalDateTime toDate,
+            Pageable pageable
+    );
+    long countByStatusAndSentAtBetween(
+            EmailStatus status,
+            LocalDateTime start,
+            LocalDateTime end
+    );
+
+    long countByStatusAndCreatedAtBetween(
+            EmailStatus status,
+            LocalDateTime start,
+            LocalDateTime end
+    );
+
+    long countByStatusAndUpdatedAtBetween(
+            EmailStatus status,
+            LocalDateTime start,
+            LocalDateTime end
+    );
+
+
+}
