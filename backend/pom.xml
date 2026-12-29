@@ -172,6 +172,13 @@
 			<scope>test</scope>
 		</dependency>
 
+		<!-- Reduces Java boilerplate code -->
+		<dependency>
+			<groupId>org.projectlombok</groupId>
+			<artifactId>lombok</artifactId>
+			<optional>true</optional>
+		</dependency>
+
 	</dependencies>
 
 	<!-- Build Configuration -->

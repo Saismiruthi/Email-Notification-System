@@ -29,3 +29,6 @@ secrets/
 # OS files
 .DS_Store
 Thumbs.db
+
+# IntelliJ compiled output
+/out/
