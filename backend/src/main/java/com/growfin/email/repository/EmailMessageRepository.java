@@ -9,7 +9,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
-
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -54,5 +55,14 @@ public interface EmailMessageRepository
             LocalDateTime end
     );
 
-
+    @Modifying
+    @Transactional
+    @Query("""
+        UPDATE EmailMessage e
+        SET e.status = com.growfin.email.enums.EmailStatus.PROCESSING,
+            e.attemptCount = e.attemptCount + 1
+        WHERE e.id = :id
+        AND e.status = com.growfin.email.enums.EmailStatus.QUEUED
+        """)
+    int claimEmailForProcessing(@Param("id") Long id);
 }
