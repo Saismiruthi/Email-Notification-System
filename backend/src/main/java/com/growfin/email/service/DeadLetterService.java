@@ -54,6 +54,7 @@ public class DeadLetterService {
         deadLetterMessage.setCreatedAt(java.time.LocalDateTime.now());
 
         deadLetterMessageRepository.save(deadLetterMessage);
+
     }
 
 
@@ -181,6 +182,14 @@ public class DeadLetterService {
         deadLetterMessage.setReplayOutcome("SUCCESS");
 
         deadLetterMessageRepository.save(deadLetterMessage);
+
+        replayAuditService.recordSuccess(
+                deadLetterMessage.getId(),
+                email.getId(),
+                actor,
+                requestedAt,
+                outboxEvent.getId()
+        );
 
         return toResponse(deadLetterMessage);
     }

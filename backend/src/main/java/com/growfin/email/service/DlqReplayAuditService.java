@@ -34,4 +34,24 @@ public class DlqReplayAuditService {
         audit.setOutboxEventId(outboxEventId);
         replayAuditRepository.save(audit);
     }
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void recordSuccess(
+            Long deadLetterId,
+            Long emailId,
+            String requestedBy,
+            LocalDateTime requestedAt,
+            Long outboxEventId
+    ) {
+        DlqReplayAudit audit = new DlqReplayAudit();
+
+        audit.setDeadLetterId(deadLetterId);
+        audit.setEmailId(emailId);
+        audit.setRequestedBy(requestedBy);
+        audit.setRequestedAt(requestedAt);
+        audit.setOutcome("SUCCESS");
+        audit.setFailureReason(null);
+        audit.setOutboxEventId(outboxEventId);
+
+        replayAuditRepository.save(audit);
+    }
 }
