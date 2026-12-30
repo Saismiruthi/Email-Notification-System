@@ -2,9 +2,12 @@
 package com.growfin.email.controller;
 
 import com.growfin.email.dto.SendEmailResponse;
+import com.growfin.email.dto.TestEmailResponse;
 import com.growfin.email.enums.EmailStatus;
 import com.growfin.email.exception.GlobalExceptionHandler;
+import com.growfin.email.exception.ResourceNotFoundException;
 import com.growfin.email.service.EmailService;
+import com.growfin.email.service.EmailStateTransitionService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
@@ -19,13 +22,18 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class EmailControllerTest {
 
     private EmailService emailService;
+    private EmailStateTransitionService stateTransitionService;
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
         emailService = mock(EmailService.class);
+        stateTransitionService = mock(EmailStateTransitionService.class);
 
-        EmailController controller = new EmailController(emailService);
+        EmailController controller = new EmailController(
+                emailService,
+                stateTransitionService
+        );
 
         mockMvc = MockMvcBuilders.standaloneSetup(controller)
                 .setControllerAdvice(new GlobalExceptionHandler())
@@ -57,6 +65,70 @@ class EmailControllerTest {
     }
 
     @Test
+    void shouldAcceptTestEmailRequest() throws Exception {
+        when(emailService.sendTestEmail(any()))
+                .thenReturn(new TestEmailResponse(
+                        11L,
+                        EmailStatus.QUEUED,
+                        true
+                ));
+
+        mockMvc.perform(post("/api/emails/test")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "recipient": "tester@example.com",
+                                  "templateName": "Order Confirmation",
+                                  "variables": {
+                                    "name": "Tester"
+                                  }
+                                }
+                                """))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.id").value(11))
+                .andExpect(jsonPath("$.status").value("QUEUED"))
+                .andExpect(jsonPath("$.testEmail").value(true));
+
+        verify(emailService).sendTestEmail(any());
+    }
+
+    @Test
+    void shouldRejectInvalidTestEmailRecipient() throws Exception {
+        mockMvc.perform(post("/api/emails/test")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "recipient": "invalid",
+                                  "templateName": "Order Confirmation",
+                                  "variables": {}
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.fieldErrors.recipient").exists());
+
+        verifyNoInteractions(emailService);
+    }
+
+    @Test
+    void shouldRejectTestEmailWithBothTemplateIdentifiers() throws Exception {
+        mockMvc.perform(post("/api/emails/test")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "recipient": "tester@example.com",
+                                  "templateName": "Order Confirmation",
+                                  "templateId": 1,
+                                  "variables": {}
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("VALIDATION_FAILED"));
+
+        verifyNoInteractions(emailService);
+    }
+
+    @Test
     void shouldRejectInvalidRecipient() throws Exception {
         mockMvc.perform(post("/api/emails")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -68,7 +140,10 @@ class EmailControllerTest {
                                 }
                                 """))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.status").value(400));
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.errorCode").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.fieldErrors.recipient").exists())
+                .andExpect(jsonPath("$.path").value("/api/emails"));
 
         verifyNoInteractions(emailService);
     }
@@ -91,7 +166,7 @@ class EmailControllerTest {
     @Test
     void shouldReturnNotFoundForUnknownTemplate() throws Exception {
         when(emailService.sendEmail(any()))
-                .thenThrow(new IllegalArgumentException(
+                .thenThrow(new ResourceNotFoundException(
                         "Template not found with id: 99"));
 
         mockMvc.perform(post("/api/emails")
@@ -104,6 +179,8 @@ class EmailControllerTest {
                                 }
                                 """))
                 .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.status").value(404));
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.errorCode").value("RESOURCE_NOT_FOUND"))
+                .andExpect(jsonPath("$.path").value("/api/emails"));
     }
 }

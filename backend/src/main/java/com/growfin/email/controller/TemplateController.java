@@ -9,6 +9,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -22,6 +23,7 @@ public class TemplateController {
     private final TemplateRenderer templateRenderer;
 
     @PostMapping
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<TemplateResponse> createTemplate(
             @Valid @RequestBody CreateTemplateRequest request) {
 
@@ -30,6 +32,7 @@ public class TemplateController {
     }
 
     @PostMapping("/{id}/preview")
+    @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
     public ResponseEntity<Map<String, String>> previewTemplate(
             @PathVariable Long id,
             @Valid @RequestBody TemplatePreviewRequest request) {
@@ -53,12 +56,14 @@ public class TemplateController {
     }
 
     @GetMapping
+    @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
     public ResponseEntity<List<TemplateResponse>> getAllTemplates() {
 
         return ResponseEntity.ok(templateService.getAllTemplates());
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
     public ResponseEntity<TemplateResponse> getTemplateById(
             @PathVariable Long id) {
 
@@ -66,6 +71,7 @@ public class TemplateController {
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<TemplateResponse> updateTemplate(
             @PathVariable Long id,
             @Valid @RequestBody CreateTemplateRequest request) {
@@ -75,6 +81,7 @@ public class TemplateController {
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> deleteTemplate(
             @PathVariable Long id) {
 

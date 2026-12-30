@@ -4,6 +4,9 @@ import com.growfin.email.dto.CreateTemplateRequest;
 import com.growfin.email.dto.TemplateResponse;
 import com.growfin.email.entity.EmailTemplate;
 import com.growfin.email.enums.EmailStatus;
+import com.growfin.email.exception.DuplicateResourceException;
+import com.growfin.email.exception.InvalidStateException;
+import com.growfin.email.exception.ResourceNotFoundException;
 import com.growfin.email.repository.EmailMessageRepository;
 import com.growfin.email.repository.EmailTemplateRepository;
 import lombok.RequiredArgsConstructor;
@@ -23,7 +26,7 @@ public class TemplateService {
     public TemplateResponse createTemplate(CreateTemplateRequest request) {
 
         if (templateRepository.existsByName(request.name())) {
-            throw new IllegalArgumentException("Template name already exists");
+            throw new DuplicateResourceException("Template name already exists");
         }
 
         EmailTemplate template = new EmailTemplate();
@@ -60,7 +63,7 @@ public class TemplateService {
         templateRepository.findByName(request.name())
                 .filter(existing -> !existing.getId().equals(id))
                 .ifPresent(existing -> {
-                    throw new IllegalArgumentException(
+                    throw new DuplicateResourceException(
                             "Template name already exists");
                 });
 
@@ -81,7 +84,7 @@ public class TemplateService {
                         id, EmailStatus.SENT);
 
         if (hasSentEmails) {
-            throw new IllegalStateException(
+            throw new InvalidStateException(
                     "Cannot delete a template that has sent emails");
         }
 
@@ -92,7 +95,7 @@ public class TemplateService {
 
         return templateRepository.findById(id)
                 .orElseThrow(() ->
-                        new IllegalArgumentException(
+                        new ResourceNotFoundException(
                                 "Template not found with id: " + id));
     }
 

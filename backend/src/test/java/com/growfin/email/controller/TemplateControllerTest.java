@@ -4,6 +4,8 @@ package com.growfin.email.controller;
 import com.growfin.email.dto.CreateTemplateRequest;
 import com.growfin.email.dto.TemplateResponse;
 import com.growfin.email.exception.GlobalExceptionHandler;
+import com.growfin.email.exception.InvalidStateException;
+import com.growfin.email.exception.ResourceNotFoundException;
 import com.growfin.email.service.TemplateRenderer;
 import com.growfin.email.service.TemplateService;
 import org.junit.jupiter.api.BeforeEach;
@@ -93,12 +95,14 @@ class TemplateControllerTest {
     @Test
     void shouldReturnNotFoundForUnknownTemplate() throws Exception {
         when(templateService.getTemplateById(99L))
-                .thenThrow(new IllegalArgumentException(
+                .thenThrow(new ResourceNotFoundException(
                         "Template not found with id: 99"));
 
         mockMvc.perform(get("/api/templates/99"))
                 .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.status").value(404));
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.errorCode").value("RESOURCE_NOT_FOUND"))
+                .andExpect(jsonPath("$.path").value("/api/templates/99"));
     }
 
     @Test
@@ -133,13 +137,14 @@ class TemplateControllerTest {
     @Test
     void shouldReturnConflictWhenDeletingUsedTemplate()
             throws Exception {
-        doThrow(new IllegalStateException(
+        doThrow(new InvalidStateException(
                 "Cannot delete a template that has sent emails"))
                 .when(templateService).deleteTemplate(1L);
 
         mockMvc.perform(delete("/api/templates/1"))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.status").value(409));
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.errorCode").value("INVALID_STATE"));
     }
 
     @Test
@@ -176,6 +181,8 @@ class TemplateControllerTest {
                                 }
                                 """))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.status").value(400));
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.errorCode").value("INVALID_INPUT"))
+                .andExpect(jsonPath("$.path").value("/api/templates/1/preview"));
     }
 }

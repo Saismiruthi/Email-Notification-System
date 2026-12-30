@@ -5,6 +5,8 @@ import com.growfin.email.dto.DeadLetterResponse;
 import com.growfin.email.entity.DeadLetterMessage;
 import com.growfin.email.entity.EmailMessage;
 import com.growfin.email.enums.EmailStatus;
+import com.growfin.email.exception.InvalidStateException;
+import com.growfin.email.exception.ResourceNotFoundException;
 import com.growfin.email.messaging.EmailEvent;
 import com.growfin.email.outbox.OutboxEvent;
 import com.growfin.email.outbox.OutboxEventRepository;
@@ -13,6 +15,9 @@ import com.growfin.email.repository.EmailMessageRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.jwt.Jwt;
 import tools.jackson.databind.ObjectMapper;
 
 import java.time.LocalDateTime;
@@ -26,6 +31,8 @@ public class DeadLetterService {
     private final EmailMessageRepository emailMessageRepository;
     private final OutboxEventRepository outboxEventRepository;
     private final ObjectMapper objectMapper;
+    private final EmailStateTransitionService stateTransitionService;
+    private final DlqReplayAuditService replayAuditService;
 
     @Transactional
     public void recordDeadLetter(EmailEvent event, String failureReason) {
@@ -47,22 +54,16 @@ public class DeadLetterService {
         deadLetterMessage.setCreatedAt(java.time.LocalDateTime.now());
 
         deadLetterMessageRepository.save(deadLetterMessage);
+
     }
 
 
     @Transactional
     public void markEmailPermanentlyFailed(Long emailMessageId, String reason) {
-
-        EmailMessage email = emailMessageRepository
-                .findById(emailMessageId)
-                .orElseThrow(() ->
-                        new IllegalArgumentException(
-                                "Email not found: " + emailMessageId));
-
-        email.setStatus(EmailStatus.FAILED);
-        email.setLastError(reason);
-
-        emailMessageRepository.save(email);
+        stateTransitionService.markPermanentlyFailed(
+                emailMessageId,
+                reason
+        );
     }
 
     @Transactional(readOnly = true)
@@ -81,7 +82,7 @@ public class DeadLetterService {
         DeadLetterMessage message = deadLetterMessageRepository
                 .findById(id)
                 .orElseThrow(() ->
-                        new IllegalArgumentException(
+                        new ResourceNotFoundException(
                                 "Dead letter message not found with id: " + id));
 
         return toResponse(message);
@@ -93,40 +94,56 @@ public class DeadLetterService {
         DeadLetterMessage deadLetterMessage =
                 deadLetterMessageRepository.findByIdForUpdate(id)
                         .orElseThrow(() ->
-                                new IllegalArgumentException(
+                                new ResourceNotFoundException(
                                         "Dead letter message not found with id: " + id));
 
+        String actor = currentActor();
+        LocalDateTime requestedAt = LocalDateTime.now();
+        deadLetterMessage.setReplayRequestedBy(actor);
+        deadLetterMessage.setReplayRequestedAt(requestedAt);
+
         if (!"PENDING".equals(deadLetterMessage.getStatus())) {
-            throw new IllegalStateException(
+            replayAuditService.recordFailure(
+                    deadLetterMessage.getId(),
+                    deadLetterMessage.getEmailMessageId(),
+                    actor,
+                    requestedAt,
+                    "Dead letter is not pending",
+                    null
+            );
+            throw new InvalidStateException(
                     "This dead letter message has already been replayed or is being processed."
             );
         }
 
         EmailMessage email = emailMessageRepository
-                .findById(deadLetterMessage.getEmailMessageId())
+                .findByIdForUpdate(deadLetterMessage.getEmailMessageId())
                 .orElseThrow(() ->
-                        new IllegalArgumentException("Original email not found"));
+                        new ResourceNotFoundException("Original email not found"));
 
-        if (email.getStatus() == EmailStatus.SENT) {
-            throw new IllegalStateException(
-                    "A successfully sent email cannot be replayed."
+        if (email.getStatus() != EmailStatus.FAILED) {
+            replayAuditService.recordFailure(
+                    deadLetterMessage.getId(),
+                    email.getId(),
+                    actor,
+                    requestedAt,
+                    "Only failed emails can be replayed",
+                    null
+            );
+            throw new InvalidStateException(
+                    "Only failed emails can be replayed."
             );
         }
-
-        email.setStatus(EmailStatus.QUEUED);
-        email.setRetryCount(0);
-        email.setLastError(null);
-
-        emailMessageRepository.save(email);
 
         EmailEvent replayEvent = new EmailEvent(
                 email.getId(),
                 "EMAIL_SEND",
-                0
+                email.getRetryCount()
         );
 
+        OutboxEvent outboxEvent = null;
         try {
-            OutboxEvent outboxEvent = new OutboxEvent();
+            outboxEvent = new OutboxEvent();
 
             outboxEvent.setEventType("EMAIL_SEND");
             outboxEvent.setPayload(
@@ -135,22 +152,44 @@ public class DeadLetterService {
             outboxEvent.setStatus("PENDING");
             outboxEvent.setPublishAttempts(0);
 
-            outboxEventRepository.save(outboxEvent);
+            outboxEvent = outboxEventRepository.save(outboxEvent);
+            deadLetterMessage.setReplayOutboxEventId(outboxEvent.getId());
 
         } catch (Exception exception) {
+            replayAuditService.recordFailure(
+                        deadLetterMessage.getId(),
+                        email.getId(),
+                        actor,
+                        requestedAt,
+                        exception.getMessage(),
+                        outboxEvent == null ? null : outboxEvent.getId()
+            );
             throw new IllegalStateException(
                     "Could not create replay event",
                     exception
             );
         }
 
+        email.setStatus(EmailStatus.QUEUED);
+        email.setLastError(null);
+        emailMessageRepository.save(email);
+
         deadLetterMessage.setStatus("REPLAYED");
         deadLetterMessage.setReplayCount(
                 deadLetterMessage.getReplayCount() + 1
         );
         deadLetterMessage.setLastReplayedAt(LocalDateTime.now());
+        deadLetterMessage.setReplayOutcome("SUCCESS");
 
         deadLetterMessageRepository.save(deadLetterMessage);
+
+        replayAuditService.recordSuccess(
+                deadLetterMessage.getId(),
+                email.getId(),
+                actor,
+                requestedAt,
+                outboxEvent.getId()
+        );
 
         return toResponse(deadLetterMessage);
     }
@@ -165,7 +204,23 @@ public class DeadLetterService {
                 message.getFailureReason(),
                 message.getReplayCount(),
                 message.getCreatedAt(),
-                message.getLastReplayedAt()
+                message.getLastReplayedAt(),
+                message.getReplayRequestedBy(),
+                message.getReplayRequestedAt(),
+                message.getReplayOutcome(),
+                message.getReplayOutboxEventId()
         );
+    }
+
+    private String currentActor() {
+        Authentication authentication =
+                SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null) {
+            return null;
+        }
+        if (authentication.getPrincipal() instanceof Jwt jwt) {
+            return jwt.getSubject();
+        }
+        return authentication.getName();
     }
 }

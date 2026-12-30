@@ -4,5 +4,6 @@ public enum EmailStatus {
     QUEUED,
     PROCESSING,
     SENT,
-    FAILED
+    FAILED,
+    CANCELLED
 }

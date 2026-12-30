@@ -28,6 +28,9 @@ public class User {
     @Column(nullable = false, length = 50)
     private String role;
 
+    @Column(nullable = false)
+    private boolean enabled = true;
+
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 
