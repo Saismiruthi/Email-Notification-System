@@ -62,6 +62,13 @@ public class AuthService {
             );
         }
 
+        if (!user.isEnabled()) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED,
+                    "Invalid email or password"
+            );
+        }
+
         String token = jwtService.generateToken(
                 user.getEmail(),
                 user.getRole()

@@ -7,6 +7,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.web.PagedModel;import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import com.growfin.email.dto.EmailHistoryResponse;
 import com.growfin.email.dto.EmailDetailResponse;
@@ -26,6 +27,7 @@ public class EmailController {
     private final EmailService emailService;
 
     @PostMapping
+    @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
     public ResponseEntity<SendEmailResponse> sendEmail(
             @Valid @RequestBody SendEmailRequest request) {
 
@@ -38,6 +40,7 @@ public class EmailController {
 
 
     @GetMapping
+    @PreAuthorize("hasAnyRole('USER', 'SUPPORT', 'ADMIN')")
     public ResponseEntity<PagedModel<EmailHistoryResponse>> getEmailHistory(
             @RequestParam(required = false) EmailStatus status,
             @RequestParam(required = false) String recipient,
@@ -59,6 +62,7 @@ public class EmailController {
 
 
     @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('USER', 'SUPPORT', 'ADMIN')")
     public ResponseEntity<EmailDetailResponse> getEmailDetails(
             @PathVariable Long id
     ) {

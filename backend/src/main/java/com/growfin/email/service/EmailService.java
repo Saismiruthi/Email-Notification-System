@@ -21,6 +21,9 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import java.time.LocalDateTime;
 import java.util.Map;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.jwt.Jwt;
 
 @Service
 @RequiredArgsConstructor
@@ -35,12 +38,23 @@ public class EmailService {
     @Transactional
     public SendEmailResponse sendEmail(SendEmailRequest request) {
 
-        EmailTemplate template = emailTemplateRepository
-                .findById(request.templateId())
-                .orElseThrow(() ->
-                        new IllegalArgumentException(
-                                "Template not found with id: "
-                                        + request.templateId()));
+        EmailTemplate template;
+        if (request.templateName() != null
+                && !request.templateName().isBlank()) {
+            template = emailTemplateRepository
+                    .findByName(request.templateName().trim())
+                    .orElseThrow(() ->
+                            new IllegalArgumentException(
+                                    "Template not found with name: "
+                                            + request.templateName()));
+        } else {
+            template = emailTemplateRepository
+                    .findById(request.templateId())
+                    .orElseThrow(() ->
+                            new IllegalArgumentException(
+                                    "Template not found with id: "
+                                            + request.templateId()));
+        }
 
         String renderedSubject = templateRenderer.render(
                 template.getSubject(),
@@ -59,6 +73,7 @@ public class EmailService {
         emailMessage.setRenderedBody(renderedBody);
         emailMessage.setStatus(EmailStatus.QUEUED);
         emailMessage.setAttemptCount(0);
+        emailMessage.setOwnerEmail(currentSubject());
 
         EmailMessage savedEmail =
                 emailMessageRepository.save(emailMessage);
@@ -112,13 +127,35 @@ public class EmailService {
             );
         }
 
-        Page<EmailMessage> emails = emailMessageRepository.searchEmails(
-                status,
-                recipient == null || recipient.isBlank() ? null : recipient.trim(),
-                fromDate,
-                toDate,
-                PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"))
+        PageRequest pageable = PageRequest.of(
+                page,
+                size,
+                Sort.by(Sort.Direction.DESC, "createdAt")
         );
+        String normalizedRecipient =
+                recipient == null || recipient.isBlank()
+                        ? null
+                        : recipient.trim();
+
+        Page<EmailMessage> emails;
+        if (isCurrentUser()) {
+            emails = emailMessageRepository.searchEmailsForOwner(
+                    currentSubject(),
+                    status,
+                    normalizedRecipient,
+                    fromDate,
+                    toDate,
+                    pageable
+            );
+        } else {
+            emails = emailMessageRepository.searchEmails(
+                    status,
+                    normalizedRecipient,
+                    fromDate,
+                    toDate,
+                    pageable
+            );
+        }
 
         return emails.map(email -> new EmailHistoryResponse(
                 email.getId(),
@@ -134,10 +171,21 @@ public class EmailService {
 
     @Transactional(readOnly = true)
     public EmailDetailResponse getEmailDetails(Long id) {
-        EmailMessage email = emailMessageRepository.findById(id)
-                .orElseThrow(() ->
-                        new IllegalArgumentException("Email not found with id: " + id)
-                );
+        EmailMessage email;
+        if (isCurrentUser()) {
+            email = emailMessageRepository
+                    .findByIdAndOwnerEmail(id, currentSubject())
+                    .orElseThrow(() ->
+                            new IllegalArgumentException(
+                                    "Email not found with id: " + id
+                            ));
+        } else {
+            email = emailMessageRepository.findById(id)
+                    .orElseThrow(() ->
+                            new IllegalArgumentException(
+                                    "Email not found with id: " + id
+                            ));
+        }
 
         return new EmailDetailResponse(
                 email.getId(),
@@ -153,6 +201,27 @@ public class EmailService {
                 email.getUpdatedAt(),
                 email.getSentAt()
         );
+    }
+
+    private boolean isCurrentUser() {
+        Authentication authentication =
+                SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null) {
+            return false;
+        }
+        return authentication.getAuthorities().stream()
+                .anyMatch(authority ->
+                        "ROLE_USER".equals(authority.getAuthority()));
+    }
+
+    private String currentSubject() {
+        Authentication authentication =
+                SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null
+                || !(authentication.getPrincipal() instanceof Jwt jwt)) {
+            return null;
+        }
+        return jwt.getSubject();
     }
 
 }

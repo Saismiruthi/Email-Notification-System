@@ -13,6 +13,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public interface EmailMessageRepository
@@ -21,6 +22,25 @@ public interface EmailMessageRepository
     List<EmailMessage> findTop20ByOrderByCreatedAtDesc();
 
     boolean existsByTemplateIdAndStatus(Long templateId, EmailStatus status);
+
+    @Query("""
+            SELECT e FROM EmailMessage e
+            WHERE e.ownerEmail = :ownerEmail
+            AND (:status IS NULL OR e.status = :status)
+            AND (:recipient IS NULL OR LOWER(e.recipient) LIKE LOWER(CONCAT('%', :recipient, '%')))
+            AND (:fromDate IS NULL OR e.createdAt >= :fromDate)
+            AND (:toDate IS NULL OR e.createdAt <= :toDate)
+            """)
+    Page<EmailMessage> searchEmailsForOwner(
+            @Param("ownerEmail") String ownerEmail,
+            @Param("status") EmailStatus status,
+            @Param("recipient") String recipient,
+            @Param("fromDate") LocalDateTime fromDate,
+            @Param("toDate") LocalDateTime toDate,
+            Pageable pageable
+    );
+
+    Optional<EmailMessage> findByIdAndOwnerEmail(Long id, String ownerEmail);
 
     @Query("""
             SELECT e FROM EmailMessage e

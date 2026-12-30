@@ -29,6 +29,9 @@ public class EmailMessage {
     @Column(name = "template_id")
     private Long templateId;
 
+    @Column(name = "owner_email", length = 150)
+    private String ownerEmail;
+
     @Lob
     @Column(name = "rendered_body", columnDefinition = "LONGTEXT")
     private String renderedBody;
