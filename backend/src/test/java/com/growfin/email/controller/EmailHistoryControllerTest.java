@@ -5,6 +5,7 @@ import com.growfin.email.dto.EmailDetailResponse;
 import com.growfin.email.dto.EmailHistoryResponse;
 import com.growfin.email.enums.EmailStatus;
 import com.growfin.email.exception.GlobalExceptionHandler;
+import com.growfin.email.exception.ResourceNotFoundException;
 import com.growfin.email.service.EmailService;
 import com.growfin.email.service.EmailStateTransitionService;
 
@@ -140,13 +141,15 @@ class EmailHistoryControllerTest {
     void shouldReturnNotFoundForUnknownEmail() throws Exception {
 
         when(emailService.getEmailDetails(999L))
-                .thenThrow(new IllegalArgumentException(
+                .thenThrow(new ResourceNotFoundException(
                         "Email not found with id: 999"
                 ));
 
         mockMvc.perform(get("/api/emails/999"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.errorCode").value("RESOURCE_NOT_FOUND"))
+                .andExpect(jsonPath("$.path").value("/api/emails/999"))
                 .andExpect(jsonPath("$.message")
                         .value("Email not found with id: 999"));
 

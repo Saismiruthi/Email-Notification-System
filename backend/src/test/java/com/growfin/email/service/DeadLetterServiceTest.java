@@ -9,6 +9,8 @@ import com.growfin.email.outbox.OutboxEvent;
 import com.growfin.email.outbox.OutboxEventRepository;
 import com.growfin.email.repository.DeadLetterMessageRepository;
 import com.growfin.email.repository.EmailMessageRepository;
+import com.growfin.email.exception.InvalidStateException;
+import com.growfin.email.exception.ResourceNotFoundException;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -109,7 +111,7 @@ class DeadLetterServiceTest {
                 .thenReturn(Optional.of(deadLetter));
 
         assertThrows(
-                IllegalStateException.class,
+                InvalidStateException.class,
                 () -> deadLetterService.replayDeadLetter(1L)
         );
 
@@ -136,7 +138,7 @@ class DeadLetterServiceTest {
                 .thenReturn(Optional.of(email));
 
         assertThrows(
-                IllegalStateException.class,
+                InvalidStateException.class,
                 () -> deadLetterService.replayDeadLetter(1L)
         );
 
@@ -150,7 +152,7 @@ class DeadLetterServiceTest {
                 .thenReturn(Optional.empty());
 
         assertThrows(
-                IllegalArgumentException.class,
+                ResourceNotFoundException.class,
                 () -> deadLetterService.replayDeadLetter(999L)
         );
 
@@ -173,7 +175,7 @@ class DeadLetterServiceTest {
                 .thenReturn(Optional.empty());
 
         assertThrows(
-                IllegalArgumentException.class,
+                ResourceNotFoundException.class,
                 () -> deadLetterService.replayDeadLetter(1L)
         );
 
@@ -197,7 +199,7 @@ class DeadLetterServiceTest {
                 .thenReturn(Optional.of(email));
 
         assertThrows(
-                IllegalStateException.class,
+                InvalidStateException.class,
                 () -> deadLetterService.replayDeadLetter(1L)
         );
 

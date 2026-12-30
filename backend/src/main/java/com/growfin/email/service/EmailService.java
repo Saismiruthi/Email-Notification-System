@@ -5,6 +5,8 @@ import com.growfin.email.dto.SendEmailResponse;
 import com.growfin.email.entity.EmailMessage;
 import com.growfin.email.entity.EmailTemplate;
 import com.growfin.email.enums.EmailStatus;
+import com.growfin.email.exception.InvalidInputException;
+import com.growfin.email.exception.ResourceNotFoundException;
 import com.growfin.email.messaging.EmailEvent;
 import com.growfin.email.outbox.OutboxEvent;
 import com.growfin.email.outbox.OutboxEventRepository;
@@ -44,14 +46,14 @@ public class EmailService {
             template = emailTemplateRepository
                     .findByName(request.templateName().trim())
                     .orElseThrow(() ->
-                            new IllegalArgumentException(
+                            new ResourceNotFoundException(
                                     "Template not found with name: "
                                             + request.templateName()));
         } else {
             template = emailTemplateRepository
                     .findById(request.templateId())
                     .orElseThrow(() ->
-                            new IllegalArgumentException(
+                            new ResourceNotFoundException(
                                     "Template not found with id: "
                                             + request.templateId()));
         }
@@ -116,13 +118,13 @@ public class EmailService {
             int size
     ) {
         if (page < 0 || size < 1 || size > 100) {
-            throw new IllegalArgumentException(
+            throw new InvalidInputException(
                     "Page must be non-negative and size must be between 1 and 100"
             );
         }
 
         if (fromDate != null && toDate != null && fromDate.isAfter(toDate)) {
-            throw new IllegalArgumentException(
+            throw new InvalidInputException(
                     "fromDate must be before or equal to toDate"
             );
         }
@@ -176,13 +178,13 @@ public class EmailService {
             email = emailMessageRepository
                     .findByIdAndOwnerEmail(id, currentSubject())
                     .orElseThrow(() ->
-                            new IllegalArgumentException(
+                            new ResourceNotFoundException(
                                     "Email not found with id: " + id
                             ));
         } else {
             email = emailMessageRepository.findById(id)
                     .orElseThrow(() ->
-                            new IllegalArgumentException(
+                            new ResourceNotFoundException(
                                     "Email not found with id: " + id
                             ));
         }

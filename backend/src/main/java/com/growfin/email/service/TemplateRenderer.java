@@ -2,6 +2,7 @@
 package com.growfin.email.service;
 
 import org.springframework.stereotype.Service;
+import com.growfin.email.exception.InvalidInputException;
 
 import java.util.Map;
 import java.util.Set;
@@ -33,7 +34,7 @@ public class TemplateRenderer {
             Map<String, Object> variables) {
 
         if (variables == null) {
-            throw new IllegalArgumentException(
+            throw new InvalidInputException(
                     "Template variables cannot be null");
         }
 
@@ -48,7 +49,7 @@ public class TemplateRenderer {
         }
 
         if (!missingVariables.isEmpty()) {
-            throw new IllegalArgumentException(
+            throw new InvalidInputException(
                     "Missing template variables: " + missingVariables);
         }
 

@@ -5,6 +5,8 @@ import com.growfin.email.dto.DeadLetterResponse;
 import com.growfin.email.entity.DeadLetterMessage;
 import com.growfin.email.entity.EmailMessage;
 import com.growfin.email.enums.EmailStatus;
+import com.growfin.email.exception.InvalidStateException;
+import com.growfin.email.exception.ResourceNotFoundException;
 import com.growfin.email.messaging.EmailEvent;
 import com.growfin.email.outbox.OutboxEvent;
 import com.growfin.email.outbox.OutboxEventRepository;
@@ -79,7 +81,7 @@ public class DeadLetterService {
         DeadLetterMessage message = deadLetterMessageRepository
                 .findById(id)
                 .orElseThrow(() ->
-                        new IllegalArgumentException(
+                        new ResourceNotFoundException(
                                 "Dead letter message not found with id: " + id));
 
         return toResponse(message);
@@ -91,7 +93,7 @@ public class DeadLetterService {
         DeadLetterMessage deadLetterMessage =
                 deadLetterMessageRepository.findByIdForUpdate(id)
                         .orElseThrow(() ->
-                                new IllegalArgumentException(
+                                new ResourceNotFoundException(
                                         "Dead letter message not found with id: " + id));
 
         String actor = currentActor();
@@ -108,7 +110,7 @@ public class DeadLetterService {
                     "Dead letter is not pending",
                     null
             );
-            throw new IllegalStateException(
+            throw new InvalidStateException(
                     "This dead letter message has already been replayed or is being processed."
             );
         }
@@ -116,7 +118,7 @@ public class DeadLetterService {
         EmailMessage email = emailMessageRepository
                 .findByIdForUpdate(deadLetterMessage.getEmailMessageId())
                 .orElseThrow(() ->
-                        new IllegalArgumentException("Original email not found"));
+                        new ResourceNotFoundException("Original email not found"));
 
         if (email.getStatus() != EmailStatus.FAILED) {
             replayAuditService.recordFailure(
@@ -127,7 +129,7 @@ public class DeadLetterService {
                     "Only failed emails can be replayed",
                     null
             );
-            throw new IllegalStateException(
+            throw new InvalidStateException(
                     "Only failed emails can be replayed."
             );
         }

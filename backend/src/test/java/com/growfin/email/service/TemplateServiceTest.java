@@ -7,6 +7,9 @@ import com.growfin.email.entity.EmailTemplate;
 import com.growfin.email.enums.EmailStatus;
 import com.growfin.email.repository.EmailMessageRepository;
 import com.growfin.email.repository.EmailTemplateRepository;
+import com.growfin.email.exception.DuplicateResourceException;
+import com.growfin.email.exception.InvalidStateException;
+import com.growfin.email.exception.ResourceNotFoundException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -72,7 +75,7 @@ class TemplateServiceTest {
                 .thenReturn(true);
 
         assertThrows(
-                IllegalArgumentException.class,
+                DuplicateResourceException.class,
                 () -> templateService.createTemplate(request)
         );
 
@@ -109,7 +112,7 @@ class TemplateServiceTest {
                 .thenReturn(Optional.empty());
 
         assertThrows(
-                IllegalArgumentException.class,
+                ResourceNotFoundException.class,
                 () -> templateService.getTemplateById(99L)
         );
     }
@@ -146,7 +149,7 @@ class TemplateServiceTest {
                 .thenReturn(true);
 
         assertThrows(
-                IllegalStateException.class,
+                InvalidStateException.class,
                 () -> templateService.deleteTemplate(1L)
         );
 

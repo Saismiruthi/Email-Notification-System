@@ -1,6 +1,7 @@
 
 package com.growfin.email.service;
 
+import com.growfin.email.exception.InvalidInputException;
 import org.junit.jupiter.api.Test;
 
 import java.util.Map;
@@ -50,8 +51,8 @@ class TemplateRendererTest {
         String content = "Hello {{name}}, order {{orderId}}";
         Map<String, Object> variables = Map.of("name", "Saais");
 
-        IllegalArgumentException exception = assertThrows(
-                IllegalArgumentException.class,
+        InvalidInputException exception = assertThrows(
+                InvalidInputException.class,
                 () -> renderer.render(content, variables)
         );
 
@@ -62,8 +63,8 @@ class TemplateRendererTest {
     void shouldRejectNullVariables() {
         String content = "Hello {{name}}";
 
-        IllegalArgumentException exception = assertThrows(
-                IllegalArgumentException.class,
+        InvalidInputException exception = assertThrows(
+                InvalidInputException.class,
                 () -> renderer.render(content, null)
         );
     }

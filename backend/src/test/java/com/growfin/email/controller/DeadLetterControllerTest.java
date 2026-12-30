@@ -3,6 +3,7 @@ package com.growfin.email.controller;
 
 import com.growfin.email.dto.DeadLetterResponse;
 import com.growfin.email.exception.GlobalExceptionHandler;
+import com.growfin.email.exception.ResourceNotFoundException;
 import com.growfin.email.service.DeadLetterService;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -122,7 +123,7 @@ class DeadLetterControllerTest {
     void shouldReturnNotFoundForUnknownDeadLetter() throws Exception {
 
         when(deadLetterService.getDeadLetterById(999L))
-                .thenThrow(new IllegalArgumentException(
+                .thenThrow(new ResourceNotFoundException(
                         "Dead letter message not found with id: 999"
                 ));
 

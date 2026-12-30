@@ -4,6 +4,7 @@ package com.growfin.email.controller;
 import com.growfin.email.dto.SendEmailResponse;
 import com.growfin.email.enums.EmailStatus;
 import com.growfin.email.exception.GlobalExceptionHandler;
+import com.growfin.email.exception.ResourceNotFoundException;
 import com.growfin.email.service.EmailService;
 import com.growfin.email.service.EmailStateTransitionService;
 import org.junit.jupiter.api.BeforeEach;
@@ -74,7 +75,10 @@ class EmailControllerTest {
                                 }
                                 """))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.status").value(400));
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.errorCode").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.fieldErrors.recipient").exists())
+                .andExpect(jsonPath("$.path").value("/api/emails"));
 
         verifyNoInteractions(emailService);
     }
@@ -97,7 +101,7 @@ class EmailControllerTest {
     @Test
     void shouldReturnNotFoundForUnknownTemplate() throws Exception {
         when(emailService.sendEmail(any()))
-                .thenThrow(new IllegalArgumentException(
+                .thenThrow(new ResourceNotFoundException(
                         "Template not found with id: 99"));
 
         mockMvc.perform(post("/api/emails")
@@ -110,6 +114,8 @@ class EmailControllerTest {
                                 }
                                 """))
                 .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.status").value(404));
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.errorCode").value("RESOURCE_NOT_FOUND"))
+                .andExpect(jsonPath("$.path").value("/api/emails"));
     }
 }

@@ -9,6 +9,8 @@ import com.growfin.email.repository.EmailMessageRepository;
 import com.growfin.email.repository.EmailTransitionAuditRepository;
 import com.growfin.email.repository.UserRepository;
 import com.growfin.email.entity.User;
+import com.growfin.email.exception.ForbiddenOperationException;
+import com.growfin.email.exception.InvalidStateException;
 import jakarta.persistence.Column;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -71,7 +73,7 @@ class EmailStateTransitionServiceTest {
                 .thenReturn(Optional.of(email));
 
         assertThrows(
-                IllegalStateException.class,
+                InvalidStateException.class,
                 () -> transitionService.cancel(10L, "Too late")
         );
         verify(auditRepository, never()).save(any());
@@ -125,7 +127,7 @@ class EmailStateTransitionServiceTest {
                 .thenReturn(Optional.of(email));
 
         assertThrows(
-                IllegalStateException.class,
+                InvalidStateException.class,
                 () -> transitionService.retry(10L, "Too late")
         );
         verifyNoInteractions(outboxEventRepository);
@@ -154,7 +156,7 @@ class EmailStateTransitionServiceTest {
                 .thenReturn(Optional.of(email));
 
         assertThrows(
-                IllegalArgumentException.class,
+                ForbiddenOperationException.class,
                 () -> transitionService.cancel(10L, "Not mine")
         );
         SecurityContextHolder.clearContext();
@@ -200,7 +202,7 @@ class EmailStateTransitionServiceTest {
                 .thenReturn(Optional.of(email));
 
         assertThrows(
-                IllegalStateException.class,
+                InvalidStateException.class,
                 () -> transitionService.retry(10L, "Duplicate")
         );
     }

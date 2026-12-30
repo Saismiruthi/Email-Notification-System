@@ -5,6 +5,9 @@ import com.growfin.email.entity.EmailMessage;
 import com.growfin.email.entity.EmailTransitionAudit;
 import com.growfin.email.enums.EmailStatus;
 import com.growfin.email.exception.EmailNotClaimableException;
+import com.growfin.email.exception.ForbiddenOperationException;
+import com.growfin.email.exception.InvalidStateException;
+import com.growfin.email.exception.ResourceNotFoundException;
 import com.growfin.email.messaging.EmailEvent;
 import com.growfin.email.outbox.OutboxEvent;
 import com.growfin.email.outbox.OutboxEventRepository;
@@ -97,7 +100,7 @@ public class EmailStateTransitionService {
         enforceUserOwnership(email);
         requireStatus(email, EmailStatus.FAILED);
         if (email.getRetryCount() >= MAX_RETRIES) {
-            throw new IllegalStateException(
+            throw new InvalidStateException(
                     "Email " + emailId
                             + " has reached the configured retry limit"
             );
@@ -120,7 +123,7 @@ public class EmailStateTransitionService {
                     )
             ));
         } catch (Exception exception) {
-            throw new IllegalStateException(
+            throw new InvalidStateException(
                     "Unable to create retry outbox event",
                     exception
             );
@@ -155,13 +158,13 @@ public class EmailStateTransitionService {
     private EmailMessage findForUpdate(Long emailId) {
         return emailMessageRepository.findByIdForUpdate(emailId)
                 .orElseThrow(() ->
-                        new IllegalArgumentException(
+                        new ResourceNotFoundException(
                                 "Email not found with id: " + emailId));
     }
 
     private void requireStatus(EmailMessage email, EmailStatus status) {
         if (email.getStatus() != status) {
-            throw new IllegalStateException(
+            throw new InvalidStateException(
                     "Email " + email.getId()
                             + " cannot transition from " + email.getStatus()
                             + " to " + status);
@@ -226,7 +229,7 @@ public class EmailStateTransitionService {
         if (actorEmail == null
                 || email.getOwnerEmail() == null
                 || !actorEmail.equals(email.getOwnerEmail())) {
-            throw new IllegalArgumentException(
+            throw new ForbiddenOperationException(
                     "Email not found with id: " + email.getId()
             );
         }

@@ -6,6 +6,7 @@ import com.growfin.email.dto.SendEmailResponse;
 import com.growfin.email.entity.EmailMessage;
 import com.growfin.email.entity.EmailTemplate;
 import com.growfin.email.enums.EmailStatus;
+import com.growfin.email.exception.ResourceNotFoundException;
 import com.growfin.email.outbox.OutboxEvent;
 import com.growfin.email.outbox.OutboxEventRepository;
 import com.growfin.email.repository.EmailMessageRepository;
@@ -111,7 +112,7 @@ class EmailServiceTest {
         );
 
         assertThrows(
-                IllegalArgumentException.class,
+                ResourceNotFoundException.class,
                 () -> emailService.sendEmail(invalidRequest)
         );
 
