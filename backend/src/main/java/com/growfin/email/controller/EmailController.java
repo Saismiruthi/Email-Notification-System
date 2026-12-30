@@ -5,10 +5,19 @@ import com.growfin.email.dto.SendEmailResponse;
 import com.growfin.email.service.EmailService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
+import org.springframework.data.web.PagedModel;import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-
+import com.growfin.email.dto.EmailHistoryResponse;
+import com.growfin.email.dto.EmailDetailResponse;
+import com.growfin.email.enums.EmailStatus;
+import org.springframework.data.domain.Page;
+import org.springframework.format.annotation.DateTimeFormat;
+import java.time.LocalDateTime;
+import org.springframework.data.web.PagedModel;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.GetMapping;
 @RestController
 @RequestMapping("/api/emails")
 @RequiredArgsConstructor
@@ -26,4 +35,34 @@ public class EmailController {
                 .status(HttpStatus.ACCEPTED)
                 .body(response);
     }
+
+
+    @GetMapping
+    public ResponseEntity<PagedModel<EmailHistoryResponse>> getEmailHistory(
+            @RequestParam(required = false) EmailStatus status,
+            @RequestParam(required = false) String recipient,
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+            LocalDateTime fromDate,
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+            LocalDateTime toDate,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size
+    ) {
+        Page<EmailHistoryResponse> result = emailService.getEmailHistory(
+                status, recipient, fromDate, toDate, page, size
+        );
+
+        return ResponseEntity.ok(new PagedModel<>(result));
+    }
+
+
+    @GetMapping("/{id}")
+    public ResponseEntity<EmailDetailResponse> getEmailDetails(
+            @PathVariable Long id
+    ) {
+        return ResponseEntity.ok(emailService.getEmailDetails(id));
+    }
+
 }

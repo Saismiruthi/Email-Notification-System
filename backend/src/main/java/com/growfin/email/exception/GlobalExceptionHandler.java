@@ -1,3 +1,4 @@
+
 package com.growfin.email.exception;
 
 import org.springframework.http.HttpStatus;
@@ -5,6 +6,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
 import java.util.HashMap;
@@ -35,12 +37,24 @@ public class GlobalExceptionHandler {
         return ResponseEntity.badRequest().body(response);
     }
 
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<Map<String, Object>> handleResponseStatusException(
+            ResponseStatusException exception) {
+
+        HttpStatus status = HttpStatus.valueOf(
+                exception.getStatusCode().value()
+        );
+
+        return buildResponse(status, exception.getReason());
+    }
+
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<Map<String, Object>> handleBadRequest(
             IllegalArgumentException exception) {
 
         HttpStatus status = exception.getMessage() != null
-                && exception.getMessage().startsWith("Template not found")
+                && (exception.getMessage().startsWith("Template not found")
+                || exception.getMessage().startsWith("Email not found"))
                 ? HttpStatus.NOT_FOUND
                 : HttpStatus.BAD_REQUEST;
 

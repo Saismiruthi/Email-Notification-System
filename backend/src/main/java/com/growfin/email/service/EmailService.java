@@ -14,7 +14,12 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
-
+import com.growfin.email.dto.EmailHistoryResponse;
+import com.growfin.email.dto.EmailDetailResponse;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import java.time.LocalDateTime;
 import java.util.Map;
 
 @Service
@@ -85,4 +90,69 @@ public class EmailService {
                 savedEmail.getStatus()
         );
     }
+
+    @Transactional(readOnly = true)
+    public Page<EmailHistoryResponse> getEmailHistory(
+            EmailStatus status,
+            String recipient,
+            LocalDateTime fromDate,
+            LocalDateTime toDate,
+            int page,
+            int size
+    ) {
+        if (page < 0 || size < 1 || size > 100) {
+            throw new IllegalArgumentException(
+                    "Page must be non-negative and size must be between 1 and 100"
+            );
+        }
+
+        if (fromDate != null && toDate != null && fromDate.isAfter(toDate)) {
+            throw new IllegalArgumentException(
+                    "fromDate must be before or equal to toDate"
+            );
+        }
+
+        Page<EmailMessage> emails = emailMessageRepository.searchEmails(
+                status,
+                recipient == null || recipient.isBlank() ? null : recipient.trim(),
+                fromDate,
+                toDate,
+                PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"))
+        );
+
+        return emails.map(email -> new EmailHistoryResponse(
+                email.getId(),
+                email.getRecipient(),
+                email.getSubject(),
+                email.getStatus(),
+                email.getAttemptCount(),
+                email.getRetryCount(),
+                email.getCreatedAt(),
+                email.getSentAt()
+        ));
+    }
+
+    @Transactional(readOnly = true)
+    public EmailDetailResponse getEmailDetails(Long id) {
+        EmailMessage email = emailMessageRepository.findById(id)
+                .orElseThrow(() ->
+                        new IllegalArgumentException("Email not found with id: " + id)
+                );
+
+        return new EmailDetailResponse(
+                email.getId(),
+                email.getRecipient(),
+                email.getSubject(),
+                email.getTemplateId(),
+                email.getRenderedBody(),
+                email.getStatus(),
+                email.getAttemptCount(),
+                email.getRetryCount(),
+                email.getLastError(),
+                email.getCreatedAt(),
+                email.getUpdatedAt(),
+                email.getSentAt()
+        );
+    }
+
 }
