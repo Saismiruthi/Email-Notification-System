@@ -54,7 +54,8 @@ public class GlobalExceptionHandler {
 
         HttpStatus status = exception.getMessage() != null
                 && (exception.getMessage().startsWith("Template not found")
-                || exception.getMessage().startsWith("Email not found"))
+                || exception.getMessage().startsWith("Email not found")
+                || exception.getMessage().startsWith("Dead letter message not found"))
                 ? HttpStatus.NOT_FOUND
                 : HttpStatus.BAD_REQUEST;
 
