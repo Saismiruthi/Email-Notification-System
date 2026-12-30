@@ -3,8 +3,9 @@ package com.growfin.email.service;
 
 import com.growfin.email.entity.EmailMessage;
 import com.growfin.email.enums.EmailStatus;
+import com.growfin.email.exception.EmailNotClaimableException;
+import com.growfin.email.exception.EmailPostSendPersistenceException;
 import com.growfin.email.messaging.MailProvider;
-import com.growfin.email.repository.EmailMessageRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -21,7 +22,7 @@ import static org.mockito.Mockito.*;
 class EmailProcessingServiceTest {
 
     @Mock
-    private EmailMessageRepository emailMessageRepository;
+    private EmailStateTransitionService stateTransitionService;
 
     @Mock
     private MailProvider mailProvider;
@@ -45,15 +46,15 @@ class EmailProcessingServiceTest {
 
     @Test
     void shouldSendEmailSuccessfully() {
-        when(emailMessageRepository.claimEmailForProcessing(10L))
-                .thenAnswer(invocation -> {
-                    email.setStatus(EmailStatus.PROCESSING);
-                    email.setAttemptCount(email.getAttemptCount() + 1);
-                    return 1;
-                });
-
-        when(emailMessageRepository.findById(10L))
-                .thenReturn(Optional.of(email));
+        email.setStatus(EmailStatus.PROCESSING);
+        email.setAttemptCount(1);
+        when(stateTransitionService.claimForProcessing(10L))
+                .thenReturn(email);
+        EmailMessage sentEmail = email;
+        sentEmail.setStatus(EmailStatus.SENT);
+        sentEmail.setSentAt(java.time.LocalDateTime.now());
+        when(stateTransitionService.markSent(10L))
+                .thenReturn(sentEmail);
 
         emailProcessingService.processEmail(10L);
 
@@ -68,20 +69,14 @@ class EmailProcessingServiceTest {
                 "<h1>Your order is confirmed</h1>"
         );
 
-        verify(emailMessageRepository, times(1)).save(email);
+        verify(stateTransitionService).markSent(10L);
     }
 
     @Test
     void shouldMarkEmailFailedWhenProviderThrowsException() {
-        when(emailMessageRepository.claimEmailForProcessing(10L))
-                .thenAnswer(invocation -> {
-                    email.setStatus(EmailStatus.PROCESSING);
-                    email.setAttemptCount(email.getAttemptCount() + 1);
-                    return 1;
-                });
-
-        when(emailMessageRepository.findById(10L))
-                .thenReturn(Optional.of(email));
+        email.setStatus(EmailStatus.PROCESSING);
+        when(stateTransitionService.claimForProcessing(10L))
+                .thenReturn(email);
 
         doThrow(new RuntimeException("SMTP connection failed"))
                 .when(mailProvider)
@@ -97,34 +92,44 @@ class EmailProcessingServiceTest {
                 exception.getMessage()
         );
 
-        assertEquals(EmailStatus.FAILED, email.getStatus());
-        assertEquals(1, email.getAttemptCount());
-        assertEquals("SMTP connection failed", email.getLastError());
+        verify(stateTransitionService, never()).markSent(10L);
+    }
 
-        verify(emailMessageRepository, times(1)).save(email);
+    @Test
+    void shouldNotClassifyPostSendPersistenceFailureAsProviderFailure() {
+        email.setStatus(EmailStatus.PROCESSING);
+        when(stateTransitionService.claimForProcessing(10L))
+                .thenReturn(email);
+        when(stateTransitionService.markSent(10L))
+                .thenThrow(new RuntimeException("Database unavailable"));
+
+        assertThrows(
+                EmailPostSendPersistenceException.class,
+                () -> emailProcessingService.processEmail(10L)
+        );
+
+        verify(mailProvider).send(
+                "customer@example.com",
+                "Order Confirmation",
+                "<h1>Your order is confirmed</h1>"
+        );
     }
 
     @Test
     void shouldSkipEmailThatIsAlreadySent() {
-        when(emailMessageRepository.claimEmailForProcessing(10L))
-                .thenReturn(0);
-
-        when(emailMessageRepository.existsById(10L))
-                .thenReturn(true);
+        when(stateTransitionService.claimForProcessing(10L))
+                .thenThrow(new EmailNotClaimableException("Not queued"));
 
         emailProcessingService.processEmail(10L);
 
         verifyNoInteractions(mailProvider);
-        verify(emailMessageRepository, never()).save(any());
+        verify(stateTransitionService, never()).markSent(10L);
     }
 
     @Test
     void shouldThrowExceptionWhenEmailDoesNotExist() {
-        when(emailMessageRepository.claimEmailForProcessing(99L))
-                .thenReturn(0);
-
-        when(emailMessageRepository.existsById(99L))
-                .thenReturn(false);
+        when(stateTransitionService.claimForProcessing(99L))
+                .thenThrow(new IllegalArgumentException("Email not found"));
 
         assertThrows(
                 IllegalArgumentException.class,
@@ -132,6 +137,19 @@ class EmailProcessingServiceTest {
         );
 
         verifyNoInteractions(mailProvider);
-        verify(emailMessageRepository, never()).save(any());
+        verify(stateTransitionService, never()).markSent(99L);
+    }
+
+    @Test
+    void shouldPropagateUnexpectedClaimPersistenceErrors() {
+        when(stateTransitionService.claimForProcessing(10L))
+                .thenThrow(new RuntimeException("Database unavailable"));
+
+        assertThrows(
+                RuntimeException.class,
+                () -> emailProcessingService.processEmail(10L)
+        );
+
+        verifyNoInteractions(mailProvider);
     }
 }

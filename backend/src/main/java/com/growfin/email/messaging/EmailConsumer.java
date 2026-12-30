@@ -1,5 +1,6 @@
 package com.growfin.email.messaging;
 
+import com.growfin.email.exception.EmailPostSendPersistenceException;
 import com.growfin.email.service.EmailFailureService;
 import com.growfin.email.service.EmailProcessingService;
 import com.growfin.email.service.EmailRetryService;
@@ -26,6 +27,14 @@ public class EmailConsumer {
 
         try {
             emailProcessingService.processEmail(emailMessageId);
+
+        } catch (EmailPostSendPersistenceException exception) {
+            log.error(
+                    "Email {} was sent, but its persisted state could not be "
+                            + "updated. Manual reconciliation is required.",
+                    emailMessageId,
+                    exception
+            );
 
         } catch (Exception exception) {
 

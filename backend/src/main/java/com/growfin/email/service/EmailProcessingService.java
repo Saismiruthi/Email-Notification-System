@@ -2,36 +2,27 @@
 package com.growfin.email.service;
 
 import com.growfin.email.entity.EmailMessage;
-import com.growfin.email.enums.EmailStatus;
+import com.growfin.email.exception.EmailNotClaimableException;
+import com.growfin.email.exception.EmailPostSendPersistenceException;
 import com.growfin.email.messaging.MailProvider;
-import com.growfin.email.repository.EmailMessageRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-
-import java.time.LocalDateTime;
 
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class EmailProcessingService {
 
-    private final EmailMessageRepository emailMessageRepository;
     private final MailProvider mailProvider;
+    private final EmailStateTransitionService stateTransitionService;
 
     public void processEmail(Long emailMessageId) {
 
-        int claimed = emailMessageRepository
-                .claimEmailForProcessing(emailMessageId);
-
-        if (claimed == 0) {
-
-            if (!emailMessageRepository.existsById(emailMessageId)) {
-                throw new IllegalArgumentException(
-                        "Email not found: " + emailMessageId
-                );
-            }
-
+        EmailMessage email;
+        try {
+            email = stateTransitionService.claimForProcessing(emailMessageId);
+        } catch (EmailNotClaimableException exception) {
             log.info(
                     "Email {} was already claimed or is not queued. Skipping.",
                     emailMessageId
@@ -39,44 +30,33 @@ public class EmailProcessingService {
             return;
         }
 
-        EmailMessage email = emailMessageRepository
-                .findById(emailMessageId)
-                .orElseThrow(() ->
-                        new IllegalArgumentException(
-                                "Email not found: " + emailMessageId
-                        )
-                );
-
         try {
             mailProvider.send(
                     email.getRecipient(),
                     email.getSubject(),
                     email.getRenderedBody()
             );
-
-            email.setStatus(EmailStatus.SENT);
-            email.setSentAt(LocalDateTime.now());
-            email.setLastError(null);
-
-            emailMessageRepository.save(email);
-
-            log.info("Email {} sent successfully.", emailMessageId);
-
-        } catch (Exception exception) {
-
-            email.setStatus(EmailStatus.FAILED);
-            email.setLastError(exception.getMessage());
-
-            emailMessageRepository.save(email);
+        } catch (RuntimeException exception) {
 
             log.error(
-                    "Email {} delivery failed: {}",
+                    "Email {} provider delivery failed: {}",
                     emailMessageId,
                     exception.getMessage()
             );
 
             throw new IllegalStateException(
                     "Mail provider failed to deliver email",
+                    exception
+            );
+        }
+
+        try {
+            stateTransitionService.markSent(emailMessageId);
+            log.info("Email {} sent successfully.", emailMessageId);
+        } catch (RuntimeException exception) {
+            throw new EmailPostSendPersistenceException(
+                    "Email provider send succeeded, but persisted state "
+                            + "could not be updated",
                     exception
             );
         }

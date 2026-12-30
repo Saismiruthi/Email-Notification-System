@@ -6,6 +6,7 @@ import com.growfin.email.dto.EmailHistoryResponse;
 import com.growfin.email.enums.EmailStatus;
 import com.growfin.email.exception.GlobalExceptionHandler;
 import com.growfin.email.service.EmailService;
+import com.growfin.email.service.EmailStateTransitionService;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -31,8 +32,13 @@ class EmailHistoryControllerTest {
     @BeforeEach
     void setUp() {
         emailService = mock(EmailService.class);
+        EmailStateTransitionService stateTransitionService =
+                mock(EmailStateTransitionService.class);
 
-        EmailController controller = new EmailController(emailService);
+        EmailController controller = new EmailController(
+                emailService,
+                stateTransitionService
+        );
 
         mockMvc = MockMvcBuilders.standaloneSetup(controller)
                 .setControllerAdvice(new GlobalExceptionHandler())

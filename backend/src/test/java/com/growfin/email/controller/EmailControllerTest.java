@@ -5,6 +5,7 @@ import com.growfin.email.dto.SendEmailResponse;
 import com.growfin.email.enums.EmailStatus;
 import com.growfin.email.exception.GlobalExceptionHandler;
 import com.growfin.email.service.EmailService;
+import com.growfin.email.service.EmailStateTransitionService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
@@ -19,13 +20,18 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class EmailControllerTest {
 
     private EmailService emailService;
+    private EmailStateTransitionService stateTransitionService;
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
         emailService = mock(EmailService.class);
+        stateTransitionService = mock(EmailStateTransitionService.class);
 
-        EmailController controller = new EmailController(emailService);
+        EmailController controller = new EmailController(
+                emailService,
+                stateTransitionService
+        );
 
         mockMvc = MockMvcBuilders.standaloneSetup(controller)
                 .setControllerAdvice(new GlobalExceptionHandler())

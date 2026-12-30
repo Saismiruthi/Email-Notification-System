@@ -2,29 +2,36 @@ package com.growfin.email.controller;
 
 import com.growfin.email.dto.SendEmailRequest;
 import com.growfin.email.dto.SendEmailResponse;
+import com.growfin.email.dto.EmailOperationResponse;
+import com.growfin.email.dto.EmailHistoryResponse;
+import com.growfin.email.dto.EmailDetailResponse;
 import com.growfin.email.service.EmailService;
+import com.growfin.email.service.EmailStateTransitionService;
 import jakarta.validation.Valid;
-import lombok.RequiredArgsConstructor;
-import org.springframework.data.web.PagedModel;import org.springframework.http.HttpStatus;
+import org.springframework.data.domain.Page;
+import org.springframework.data.web.PagedModel;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
-import com.growfin.email.dto.EmailHistoryResponse;
-import com.growfin.email.dto.EmailDetailResponse;
 import com.growfin.email.enums.EmailStatus;
-import org.springframework.data.domain.Page;
 import org.springframework.format.annotation.DateTimeFormat;
 import java.time.LocalDateTime;
-import org.springframework.data.web.PagedModel;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.GetMapping;
+
 @RestController
 @RequestMapping("/api/emails")
-@RequiredArgsConstructor
 public class EmailController {
 
     private final EmailService emailService;
+    private final EmailStateTransitionService stateTransitionService;
+
+    public EmailController(
+            EmailService emailService,
+            EmailStateTransitionService stateTransitionService
+    ) {
+        this.emailService = emailService;
+        this.stateTransitionService = stateTransitionService;
+    }
 
     @PostMapping
     @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
@@ -36,6 +43,28 @@ public class EmailController {
         return ResponseEntity
                 .status(HttpStatus.ACCEPTED)
                 .body(response);
+    }
+
+    @PostMapping("/{id}/cancel")
+    @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
+    public ResponseEntity<EmailOperationResponse> cancelEmail(
+            @PathVariable Long id,
+            @RequestParam(required = false) String reason
+    ) {
+        return ResponseEntity.ok(
+                stateTransitionService.cancel(id, reason)
+        );
+    }
+
+    @PostMapping("/{id}/retry")
+    @PreAuthorize("hasAnyRole('USER', 'SUPPORT', 'ADMIN')")
+    public ResponseEntity<EmailOperationResponse> retryEmail(
+            @PathVariable Long id,
+            @RequestParam(required = false) String reason
+    ) {
+        return ResponseEntity.ok(
+                stateTransitionService.retry(id, reason)
+        );
     }
 
 

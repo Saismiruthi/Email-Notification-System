@@ -26,6 +26,8 @@ class DeadLetterServiceTest {
     private EmailMessageRepository emailRepository;
     private OutboxEventRepository outboxRepository;
     private ObjectMapper objectMapper;
+    private EmailStateTransitionService stateTransitionService;
+    private DlqReplayAuditService replayAuditService;
 
     private DeadLetterService deadLetterService;
 
@@ -35,12 +37,16 @@ class DeadLetterServiceTest {
         emailRepository = mock(EmailMessageRepository.class);
         outboxRepository = mock(OutboxEventRepository.class);
         objectMapper = mock(ObjectMapper.class);
+        stateTransitionService = mock(EmailStateTransitionService.class);
+        replayAuditService = mock(DlqReplayAuditService.class);
 
         deadLetterService = new DeadLetterService(
                 deadLetterRepository,
                 emailRepository,
                 outboxRepository,
-                objectMapper
+                objectMapper,
+                stateTransitionService,
+                replayAuditService
         );
     }
 
@@ -62,22 +68,28 @@ class DeadLetterServiceTest {
         when(deadLetterRepository.findByIdForUpdate(1L))
                 .thenReturn(Optional.of(deadLetter));
 
-        when(emailRepository.findById(101L))
+        when(emailRepository.findByIdForUpdate(101L))
                 .thenReturn(Optional.of(email));
 
         when(objectMapper.writeValueAsString(any(EmailEvent.class)))
                 .thenReturn("{\"emailMessageId\":101}");
 
         when(outboxRepository.save(any(OutboxEvent.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
+                .thenAnswer(invocation -> {
+                    OutboxEvent event = invocation.getArgument(0);
+                    event.setId(77L);
+                    return event;
+                });
 
         var response = deadLetterService.replayDeadLetter(1L);
 
         assertEquals("REPLAYED", response.status());
         assertEquals(1, response.replayCount());
+        assertEquals("SUCCESS", response.replayOutcome());
+        assertEquals(77L, response.replayOutboxEventId());
 
         assertEquals(EmailStatus.QUEUED, email.getStatus());
-        assertEquals(0, email.getRetryCount());
+        assertEquals(5, email.getRetryCount());
         assertNull(email.getLastError());
 
         verify(outboxRepository).save(any(OutboxEvent.class));
@@ -120,7 +132,7 @@ class DeadLetterServiceTest {
         when(deadLetterRepository.findByIdForUpdate(1L))
                 .thenReturn(Optional.of(deadLetter));
 
-        when(emailRepository.findById(101L))
+        when(emailRepository.findByIdForUpdate(101L))
                 .thenReturn(Optional.of(email));
 
         assertThrows(
@@ -157,7 +169,7 @@ class DeadLetterServiceTest {
         when(deadLetterRepository.findByIdForUpdate(1L))
                 .thenReturn(Optional.of(deadLetter));
 
-        when(emailRepository.findById(101L))
+        when(emailRepository.findByIdForUpdate(101L))
                 .thenReturn(Optional.empty());
 
         assertThrows(
@@ -166,5 +178,77 @@ class DeadLetterServiceTest {
         );
 
         verifyNoInteractions(outboxRepository);
+    }
+
+    @Test
+    void shouldRejectReplayWhenEmailIsProcessing() {
+        DeadLetterMessage deadLetter = new DeadLetterMessage();
+        deadLetter.setId(1L);
+        deadLetter.setEmailMessageId(101L);
+        deadLetter.setStatus("PENDING");
+
+        EmailMessage email = new EmailMessage();
+        email.setId(101L);
+        email.setStatus(EmailStatus.PROCESSING);
+
+        when(deadLetterRepository.findByIdForUpdate(1L))
+                .thenReturn(Optional.of(deadLetter));
+        when(emailRepository.findByIdForUpdate(101L))
+                .thenReturn(Optional.of(email));
+
+        assertThrows(
+                IllegalStateException.class,
+                () -> deadLetterService.replayDeadLetter(1L)
+        );
+
+        verifyNoInteractions(outboxRepository);
+    }
+
+    @Test
+    void shouldRecordFailedReplayAuditWhenOutboxCreationFails()
+            throws Exception {
+        DeadLetterMessage deadLetter = new DeadLetterMessage();
+        deadLetter.setId(1L);
+        deadLetter.setEmailMessageId(101L);
+        deadLetter.setStatus("PENDING");
+
+        EmailMessage email = new EmailMessage();
+        email.setId(101L);
+        email.setStatus(EmailStatus.FAILED);
+
+        when(deadLetterRepository.findByIdForUpdate(1L))
+                .thenReturn(Optional.of(deadLetter));
+        when(emailRepository.findByIdForUpdate(101L))
+                .thenReturn(Optional.of(email));
+        when(objectMapper.writeValueAsString(any(EmailEvent.class)))
+                .thenThrow(new IllegalStateException("serialization failed"));
+
+        assertThrows(
+                IllegalStateException.class,
+                () -> deadLetterService.replayDeadLetter(1L)
+        );
+
+        verify(replayAuditService).recordFailure(
+                eq(1L),
+                eq(101L),
+                isNull(),
+                any(),
+                contains("serialization failed"),
+                isNull()
+        );
+        verify(emailRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldCentralizePermanentFailureTransition() {
+        deadLetterService.markEmailPermanentlyFailed(
+                101L,
+                "Maximum retry attempts exceeded"
+        );
+
+        verify(stateTransitionService).markPermanentlyFailed(
+                101L,
+                "Maximum retry attempts exceeded"
+        );
     }
 }

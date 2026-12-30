@@ -20,20 +20,20 @@ public class EmailMessage {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false, length = 255)
+    @Column(nullable = false, updatable = false, length = 255)
     private String recipient;
 
-    @Column(nullable = false, length = 255)
+    @Column(nullable = false, updatable = false, length = 255)
     private String subject;
 
-    @Column(name = "template_id")
+    @Column(name = "template_id", updatable = false)
     private Long templateId;
 
     @Column(name = "owner_email", length = 150)
     private String ownerEmail;
 
     @Lob
-    @Column(name = "rendered_body", columnDefinition = "LONGTEXT")
+    @Column(name = "rendered_body", updatable = false, columnDefinition = "LONGTEXT")
     private String renderedBody;
 
     @Enumerated(EnumType.STRING)
@@ -49,13 +49,25 @@ public class EmailMessage {
     @Column(name = "last_error", columnDefinition = "TEXT")
     private String lastError;
 
+    @Column(name = "cancelled_at")
+    private LocalDateTime cancelledAt;
+
+    @Column(name = "cancelled_by", length = 150)
+    private String cancelledBy;
+
+    @Column(name = "failed_at")
+    private LocalDateTime failedAt;
+
+    @Version
+    private Long version;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
 
-    @Column(name = "sent_at")
+    @Column(name = "sent_at", updatable = false)
     private LocalDateTime sentAt;
 
     @PrePersist

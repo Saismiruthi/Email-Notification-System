@@ -38,6 +38,18 @@ public class DeadLetterMessage {
 
     private LocalDateTime lastReplayedAt;
 
+    @Column(name = "replay_requested_by", length = 150)
+    private String replayRequestedBy;
+
+    @Column(name = "replay_requested_at")
+    private LocalDateTime replayRequestedAt;
+
+    @Column(name = "replay_outcome", length = 30)
+    private String replayOutcome;
+
+    @Column(name = "replay_outbox_event_id")
+    private Long replayOutboxEventId;
+
     @PrePersist
     protected void onCreate() {
         createdAt = LocalDateTime.now();

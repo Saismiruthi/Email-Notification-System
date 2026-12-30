@@ -15,8 +15,6 @@ import java.util.concurrent.TimeUnit;
 @RequiredArgsConstructor
 public class EmailRetryService {
 
-    private static final int MAX_RETRIES = 5;
-
     private final RabbitTemplate rabbitTemplate;
     private final DeadLetterService deadLetterService;
 
@@ -24,7 +22,7 @@ public class EmailRetryService {
 
         int retryCount = event.retryCount();
 
-        if (retryCount <= MAX_RETRIES) {
+        if (retryCount <= EmailStateTransitionService.MAX_RETRIES) {
 
             publishAndConfirm(
                     RabbitMQConfig.EMAIL_EXCHANGE,
@@ -36,7 +34,7 @@ public class EmailRetryService {
                     "Email {} scheduled for retry {} of {}",
                     event.emailMessageId(),
                     retryCount,
-                    MAX_RETRIES
+                    EmailStateTransitionService.MAX_RETRIES
             );
 
         } else {
