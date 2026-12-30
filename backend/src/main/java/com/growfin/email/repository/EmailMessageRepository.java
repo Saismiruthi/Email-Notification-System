@@ -63,18 +63,39 @@ public interface EmailMessageRepository
             @Param("toDate") LocalDateTime toDate,
             Pageable pageable
     );
+    @Query("""
+            SELECT COUNT(e) FROM EmailMessage e
+            WHERE e.status = :status
+            AND e.sentAt >= :start
+            AND e.sentAt < :end
+            AND e.sourceType = com.growfin.email.enums.EmailSourceType.NORMAL
+            """)
     long countByStatusAndSentAtBetween(
             EmailStatus status,
             LocalDateTime start,
             LocalDateTime end
     );
 
+    @Query("""
+            SELECT COUNT(e) FROM EmailMessage e
+            WHERE e.status = :status
+            AND e.createdAt >= :start
+            AND e.createdAt < :end
+            AND e.sourceType = com.growfin.email.enums.EmailSourceType.NORMAL
+            """)
     long countByStatusAndCreatedAtBetween(
             EmailStatus status,
             LocalDateTime start,
             LocalDateTime end
     );
 
+    @Query("""
+            SELECT COUNT(e) FROM EmailMessage e
+            WHERE e.status = :status
+            AND e.updatedAt >= :start
+            AND e.updatedAt < :end
+            AND e.sourceType = com.growfin.email.enums.EmailSourceType.NORMAL
+            """)
     long countByStatusAndUpdatedAtBetween(
             EmailStatus status,
             LocalDateTime start,

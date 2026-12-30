@@ -5,6 +5,8 @@ import com.growfin.email.dto.SendEmailResponse;
 import com.growfin.email.dto.EmailOperationResponse;
 import com.growfin.email.dto.EmailHistoryResponse;
 import com.growfin.email.dto.EmailDetailResponse;
+import com.growfin.email.dto.TestEmailRequest;
+import com.growfin.email.dto.TestEmailResponse;
 import com.growfin.email.service.EmailService;
 import com.growfin.email.service.EmailStateTransitionService;
 import jakarta.validation.Valid;
@@ -43,6 +45,15 @@ public class EmailController {
         return ResponseEntity
                 .status(HttpStatus.ACCEPTED)
                 .body(response);
+    }
+
+    @PostMapping("/test")
+    @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
+    public ResponseEntity<TestEmailResponse> sendTestEmail(
+            @Valid @RequestBody TestEmailRequest request
+    ) {
+        return ResponseEntity.status(HttpStatus.ACCEPTED)
+                .body(emailService.sendTestEmail(request));
     }
 
     @PostMapping("/{id}/cancel")

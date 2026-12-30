@@ -2,6 +2,7 @@
 package com.growfin.email.entity;
 
 import com.growfin.email.enums.EmailStatus;
+import com.growfin.email.enums.EmailSourceType;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
@@ -39,6 +40,10 @@ public class EmailMessage {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 30)
     private EmailStatus status = EmailStatus.QUEUED;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "source_type", nullable = false, length = 20)
+    private EmailSourceType sourceType = EmailSourceType.NORMAL;
 
     @Column(name = "attempt_count", nullable = false)
     private Integer attemptCount = 0;

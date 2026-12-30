@@ -5,6 +5,9 @@ import com.growfin.email.dto.SendEmailResponse;
 import com.growfin.email.entity.EmailMessage;
 import com.growfin.email.entity.EmailTemplate;
 import com.growfin.email.enums.EmailStatus;
+import com.growfin.email.enums.EmailSourceType;
+import com.growfin.email.dto.TestEmailRequest;
+import com.growfin.email.dto.TestEmailResponse;
 import com.growfin.email.exception.InvalidInputException;
 import com.growfin.email.exception.ResourceNotFoundException;
 import com.growfin.email.messaging.EmailEvent;
@@ -106,6 +109,80 @@ public class EmailService {
                 savedEmail.getId(),
                 savedEmail.getStatus()
         );
+    }
+
+    @Transactional
+    public TestEmailResponse sendTestEmail(TestEmailRequest request) {
+        EmailTemplate template = resolveTemplate(
+                request.templateName(),
+                request.templateId()
+        );
+
+        String renderedSubject = templateRenderer.render(
+                template.getSubject(),
+                request.variables()
+        );
+        String renderedBody = templateRenderer.render(
+                template.getHtmlBody(),
+                request.variables()
+        );
+
+        EmailMessage emailMessage = new EmailMessage();
+        emailMessage.setRecipient(request.recipient());
+        emailMessage.setSubject(renderedSubject);
+        emailMessage.setTemplateId(template.getId());
+        emailMessage.setRenderedBody(renderedBody);
+        emailMessage.setStatus(EmailStatus.QUEUED);
+        emailMessage.setSourceType(EmailSourceType.TEST);
+        emailMessage.setAttemptCount(0);
+        emailMessage.setOwnerEmail(currentSubject());
+
+        EmailMessage savedEmail =
+                emailMessageRepository.save(emailMessage);
+
+        EmailEvent emailEvent = new EmailEvent(
+                savedEmail.getId(),
+                "EMAIL_SEND",
+                0
+        );
+        OutboxEvent outboxEvent = new OutboxEvent();
+        outboxEvent.setEventType("EMAIL_SEND");
+        try {
+            outboxEvent.setPayload(
+                    objectMapper.writeValueAsString(emailEvent)
+            );
+        } catch (Exception exception) {
+            throw new IllegalStateException(
+                    "Unable to create test email outbox event",
+                    exception
+            );
+        }
+        outboxEvent.setStatus("PENDING");
+        outboxEvent.setPublishAttempts(0);
+        outboxEventRepository.save(outboxEvent);
+
+        return new TestEmailResponse(
+                savedEmail.getId(),
+                savedEmail.getStatus(),
+                true
+        );
+    }
+
+    private EmailTemplate resolveTemplate(
+            String templateName,
+            Long templateId
+    ) {
+        if (templateName != null && !templateName.isBlank()) {
+            return emailTemplateRepository.findByName(templateName.trim())
+                    .orElseThrow(() ->
+                            new ResourceNotFoundException(
+                                    "Template not found with name: "
+                                            + templateName));
+        }
+        return emailTemplateRepository.findById(templateId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Template not found with id: " + templateId));
     }
 
     @Transactional(readOnly = true)

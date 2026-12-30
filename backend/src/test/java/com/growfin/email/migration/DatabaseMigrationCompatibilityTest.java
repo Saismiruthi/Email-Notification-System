@@ -153,6 +153,7 @@ class DatabaseMigrationCompatibilityTest {
         )) {
             assertTrue(columnExists(connection, "email_messages", "owner_email"));
             assertTrue(columnExists(connection, "email_messages", "version"));
+            assertTrue(columnExists(connection, "email_messages", "source_type"));
             assertTrue(columnExists(connection, "users", "enabled"));
             assertTrue(columnExists(
                     connection,
@@ -163,6 +164,15 @@ class DatabaseMigrationCompatibilityTest {
             assertTrue(tableExists(connection, "dlq_replay_audits"));
             assertTrue(tableExists(connection, "email_templates"));
             assertTrue(tableExists(connection, "outbox_events"));
+
+            try (Statement statement = connection.createStatement();
+                 ResultSet resultSet = statement.executeQuery(
+                         "SELECT source_type FROM email_messages " +
+                                 "WHERE recipient = 'existing@example.com'"
+                 )) {
+                assertTrue(resultSet.next());
+                assertTrue("NORMAL".equals(resultSet.getString("source_type")));
+            }
 
             try (Statement statement = connection.createStatement();
                  ResultSet resultSet = statement.executeQuery(
@@ -269,6 +279,7 @@ class DatabaseMigrationCompatibilityTest {
             assertTrue(tableExists(connection, "dlq_replay_audits"));
             assertTrue(columnExists(connection, "email_messages", "owner_email"));
             assertTrue(columnExists(connection, "email_messages", "version"));
+            assertTrue(columnExists(connection, "email_messages", "source_type"));
         }
     }
 
