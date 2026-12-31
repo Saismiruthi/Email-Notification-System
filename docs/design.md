@@ -141,3 +141,7 @@ Record message ID, attempt count, timestamps, provider outcome and safe error de
 - JWT issuer/key strategy and local user provisioning.
 - Production email provider and AWS deployment services.
 - Performance targets for history/dashboard queries.
+
+## 10. Frontend integration
+
+The React frontend uses one Axios client for authentication, JWT attachment and centralized error handling. TanStack Query owns server-state caching and invalidation. Send Email requires explicit confirmation and remains separate from request acceptance: the backend response represents `QUEUED`, not final SMTP delivery. Email History owns server pagination and status/recipient/date filters. DLQ replay is ADMIN-only. The Mail Assistant is an intent-based text/voice interface over existing APIs; no external LLM is configured.

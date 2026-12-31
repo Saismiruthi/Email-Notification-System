@@ -75,6 +75,17 @@ cd backend
 
 Currently under development as part of the Growfin Internship Capstone Project.
 
+## Frontend Features
+
+- Dashboard analytics and recent email activity
+- Template listing, create/edit, deletion and backend previews
+- Send Email workflow with explicit confirmation
+- Email history filtering, pagination and detail drawer
+- ADMIN-only DLQ inspection and replay
+- Intent-based text/voice Mail Assistant using existing APIs
+
+Frontend setup and commands are documented in `frontend/README.md`.
+
 ## Author
 
 Developed as part of the Growfin Internship Capstone Project.

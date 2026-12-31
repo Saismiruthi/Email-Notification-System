@@ -2,6 +2,8 @@
 
 > Planning draft. The target AWS services and deployment steps must be validated before deployment; no cloud resources are assumed to exist.
 
+Frontend environment configuration uses `VITE_API_BASE_URL`; production CORS must explicitly allow only the deployed frontend origin. Development CORS is limited to `http://localhost:5173`. Static frontend assets can be deployed to S3/CloudFront while the Spring Boot API remains behind HTTPS.
+
 ## 1. Proposed AWS mapping
 - **Frontend:** Amazon S3 + CloudFront for a static React build.
 - **Backend:** Amazon ECS on Fargate for Spring Boot containers.
