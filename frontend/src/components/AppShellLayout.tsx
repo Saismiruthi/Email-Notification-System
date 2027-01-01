@@ -44,11 +44,14 @@ export function AppShellLayout() {
   const location = useLocation()
   const navigate = useNavigate()
 
-  const handleLogout = () => {
-    logout()
-    queryClient.clear()
-    navigate('/login', { replace: true })
-  }
+    const handleLogout = async () => {
+        try {
+            await logout()
+        } finally {
+            queryClient.clear()
+            navigate('/login', { replace: true })
+        }
+    }
 
   const renderNav = (label: string, path: string, Icon: typeof LayoutDashboard) => (
     <NavLink

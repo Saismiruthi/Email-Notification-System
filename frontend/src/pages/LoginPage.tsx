@@ -38,8 +38,10 @@ export function LoginPage() {
     setServerError('')
     try {
       const response = await login(values)
-      loginWithToken(response.accessToken)
-      const destination = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname
+        await loginWithToken(response.accessToken)
+        const destination = (
+            location.state as { from?: { pathname?: string } } | null
+        )?.from?.pathname
       navigate(destination ?? '/dashboard', { replace: true })
     } catch (error) {
       const apiError = (error as AxiosError<ApiErrorResponse>).response?.data
