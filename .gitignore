@@ -1,4 +1,4 @@
-
+docker compose config --quiet
 # Java / Maven
 target/
 *.class
