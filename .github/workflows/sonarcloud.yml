@@ -64,6 +64,13 @@ jobs:
         working-directory: backend
         run: ./mvnw clean verify
 
+      - name: Verify JaCoCo coverage report
+        run: |
+          echo "Checking JaCoCo XML report..."
+          ls -lah backend/target/site/jacoco/
+          test -f backend/target/site/jacoco/jacoco.xml
+          echo "JaCoCo XML report exists."
+
       - name: Install frontend dependencies
         working-directory: frontend
         run: npm ci
