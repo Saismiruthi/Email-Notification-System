@@ -1,65 +1,114 @@
+
 import { MantineProvider } from '@mantine/core'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { render, screen,  } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppShellLayout } from './AppShellLayout'
 
 const auth = vi.hoisted(() => ({
-  user: { email: 'admin@example.com', role: 'ADMIN', expiresAt: Date.now() + 3600000 },
-  logout: vi.fn(),
+    user: {
+        email: 'admin@example.com',
+        role: 'ADMIN',
+        expiresAt: Date.now() + 3600000,
+    },
+    logout: vi.fn(),
 }))
 
-vi.mock('../auth/useAuth', () => ({ useAuth: () => auth }))
+vi.mock('../auth/useAuth', () => ({
+    useAuth: () => auth,
+}))
 
 describe('AppShellLayout profile menu', () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
-  })
+    beforeEach(() => {
+        vi.clearAllMocks()
+    })
 
-  function renderLayout() {
-    const queryClient = new QueryClient()
-    vi.spyOn(queryClient, 'clear')
-    render(
-      <MantineProvider>
-        <QueryClientProvider client={queryClient}>
-          <MemoryRouter initialEntries={['/dashboard']}>
-            <Routes>
-              <Route element={<AppShellLayout />}>
-                <Route path="/dashboard" element={<div>Dashboard</div>} />
-                <Route path="/profile" element={<div>Profile page</div>} />
-                <Route path="/account-details" element={<div>Account details page</div>} />
-              </Route>
-              <Route path="/login" element={<div>Login page</div>} />
-            </Routes>
-          </MemoryRouter>
-        </QueryClientProvider>
-      </MantineProvider>,
-    )
-    return queryClient
-  }
+    function renderLayout() {
+        const queryClient = new QueryClient()
+        vi.spyOn(queryClient, 'clear')
 
-  it('opens and displays authenticated account information', async () => {
-    const user = userEvent.setup()
-    renderLayout()
+        render(
+            <MantineProvider>
+                <QueryClientProvider client={queryClient}>
+                    <MemoryRouter initialEntries={['/dashboard']}>
+                        <Routes>
+                            <Route element={<AppShellLayout />}>
+                                <Route
+                                    path="/dashboard"
+                                    element={<div>Dashboard</div>}
+                                />
+                                <Route
+                                    path="/profile"
+                                    element={<div>Profile page</div>}
+                                />
+                                <Route
+                                    path="/account-details"
+                                    element={<div>Account details page</div>}
+                                />
+                            </Route>
 
-    await user.click(screen.getByRole('button', { name: 'Open profile menu' }))
-    expect(await screen.findByText('admin@example.com')).toBeInTheDocument()
-    expect(screen.getAllByText('ADMIN').length).toBeGreaterThan(0)
-    expect(screen.getByText('Profile')).toBeInTheDocument()
-    expect(screen.getByText('Account Details')).toBeInTheDocument()
-  })
+                            <Route
+                                path="/login"
+                                element={<div>Login page</div>}
+                            />
+                        </Routes>
+                    </MemoryRouter>
+                </QueryClientProvider>
+            </MantineProvider>,
+        )
 
-  it('signs out, clears the query cache, and redirects to login', async () => {
-    const user = userEvent.setup()
-    const queryClient = renderLayout()
+        return queryClient
+    }
 
-    await user.click(screen.getByRole('button', { name: 'Open profile menu' }))
-    await user.click(await screen.findByText('Sign Out'))
 
-    expect(auth.logout).toHaveBeenCalledOnce()
-    expect(queryClient.clear).toHaveBeenCalledOnce()
-    expect(await screen.findByText('Login page')).toBeInTheDocument()
-  })
+    it('opens and displays authenticated account information', async () => {
+        const user = userEvent.setup()
+        renderLayout()
+
+        await user.click(
+            screen.getByRole('button', {
+                name: 'Open profile menu',
+            }),
+        )
+
+        expect(
+            await screen.findAllByText('admin@example.com'),
+        ).toHaveLength(2)
+
+        expect(
+            screen.getAllByText('ADMIN').length,
+        ).toBeGreaterThan(0)
+
+        const menu = document.querySelector('[data-menu-dropdown="true"]')
+
+        expect(menu).not.toBeNull()
+
+        expect(menu).toHaveTextContent('Profile')
+        expect(menu).toHaveTextContent('Account Details')
+    })
+
+
+    it('signs out, clears the query cache, and redirects to login', async () => {
+        const user = userEvent.setup()
+        const queryClient = renderLayout()
+
+        await user.click(
+            screen.getByRole('button', {
+                name: 'Open profile menu',
+            }),
+        )
+
+        await user.click(
+            await screen.findByText('Sign Out'),
+        )
+
+        expect(auth.logout).toHaveBeenCalledOnce()
+        expect(queryClient.clear).toHaveBeenCalledOnce()
+
+        expect(
+            await screen.findByText('Login page'),
+        ).toBeInTheDocument()
+    })
 })

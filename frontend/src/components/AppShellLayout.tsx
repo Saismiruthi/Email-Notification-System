@@ -102,8 +102,15 @@ export function AppShellLayout() {
                 {user?.role}
               </Text>
             </Box>
-            <Menu shadow="md" width={280} position="bottom-end" withArrow>
-              <Menu.Target>
+              <Menu
+                  shadow="md"
+                  width={280}
+                  position="bottom-end"
+                  withArrow
+                  withinPortal={false}
+                  transitionProps={{ duration: 0 }}
+              >
+                  <Menu.Target>
                 <Avatar
                   color="teal"
                   radius="xl"
