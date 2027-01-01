@@ -1,0 +1,114 @@
+
+name: Backend Quality Gates
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-quality-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend-quality:
+    name: Backend Quality Gates
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+
+      - name: Generate ephemeral JWT test keys
+        run: |
+          mkdir -p secrets
+          openssl genpkey -algorithm RSA \
+            -pkeyopt rsa_keygen_bits:2048 \
+            -out secrets/private.pem
+          openssl pkey \
+            -in secrets/private.pem \
+            -pubout \
+            -out secrets/public.pem
+
+      # JaCoCo: enforce minimum 80% line coverage
+      - name: Run backend tests and JaCoCo coverage gate
+        run: ./mvnw clean verify
+
+      # PIT: enforce minimum 60% mutation score
+      - name: Run PIT mutation testing
+        run: ./mvnw org.pitest:pitest-maven:mutationCoverage
+
+      - name: Summarize PIT report
+        if: always()
+        shell: bash
+        run: |
+          report="target/pit-reports/mutations.xml"
+
+          if [ ! -f "$report" ]; then
+            echo "::warning::PIT report is missing: $report"
+            exit 0
+          fi
+
+          python - <<'PY'
+          import xml.etree.ElementTree as ET
+
+          report = "target/pit-reports/mutations.xml"
+          root = ET.parse(report).getroot()
+          mutations = root.findall("mutation")
+
+          statuses = {}
+          for mutation in mutations:
+              status = mutation.attrib.get("status", "UNKNOWN")
+              statuses[status] = statuses.get(status, 0) + 1
+
+          total = len(mutations)
+          killed = statuses.get("KILLED", 0)
+          survived = statuses.get("SURVIVED", 0)
+          timed_out = statuses.get("TIMED_OUT", 0)
+          no_coverage = statuses.get("NO_COVERAGE", 0)
+
+          score = round(killed / total * 100, 2) if total else 0
+
+          print("PIT mutation testing summary")
+          print(f"Total mutations: {total}")
+          print(f"Killed: {killed}")
+          print(f"Survived: {survived}")
+          print(f"Timed out: {timed_out}")
+          print(f"No coverage: {no_coverage}")
+          print(f"Mutation score: {score}%")
+          print("Required mutation score: 60%")
+
+          if score < 60:
+              raise SystemExit("PIT mutation score is below the required 60%.")
+          if timed_out:
+              print(f"::warning::{timed_out} mutant(s) timed out.")
+
+          if no_coverage:
+              print(f"::warning::{no_coverage} mutant(s) have no coverage.")
+          PY
+
+      - name: Upload backend quality reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-quality-reports
+          if-no-files-found: warn
+          path: |
+            backend/target/site/jacoco/
+            backend/target/pit-reports/
