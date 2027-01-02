@@ -3,10 +3,11 @@ import { MantineProvider } from '@mantine/core'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import {
     cleanup,
+    fireEvent,
     render,
     screen,
     waitFor,
-    within
+    within,
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -21,6 +22,45 @@ const emailApi = vi.hoisted(() => ({
 }))
 
 vi.mock('../../api/emails.api', () => emailApi)
+
+// Use a native select in tests to avoid Mantine portal dropdown issues.
+vi.mock('@mantine/core', async (importOriginal) => {
+    const actual =
+        await importOriginal<typeof import('@mantine/core')>()
+
+    return {
+        ...actual,
+        Select: ({
+                     label,
+                     value,
+                     onChange,
+                     data,
+                 }: {
+            label: string
+            value: string
+            onChange: (value: string | null) => void
+            data: string[]
+        }) => (
+            <label>
+                {label}
+                <select
+                    aria-label={label}
+                    value={value}
+                    onChange={(event) =>
+                        onChange(event.currentTarget.value || null)
+                    }
+                >
+                    <option value="">All</option>
+                    {data.map((item) => (
+                        <option key={item} value={item}>
+                            {item}
+                        </option>
+                    ))}
+                </select>
+            </label>
+        ),
+    }
+})
 
 const firstPage = {
     content: [
@@ -95,7 +135,10 @@ function renderHistory(initialEntry = '/history') {
             <QueryClientProvider client={queryClient}>
                 <MemoryRouter initialEntries={[initialEntry]}>
                     <Routes>
-                        <Route path="/history" element={<EmailHistoryPage />} />
+                        <Route
+                            path="/history"
+                            element={<EmailHistoryPage />}
+                        />
                     </Routes>
                 </MemoryRouter>
             </QueryClientProvider>
@@ -154,7 +197,9 @@ describe('EmailHistoryPage', () => {
             await screen.findByText('Unable to load email history'),
         ).toBeTruthy()
 
-        await userEvent.click(screen.getByRole('button', { name: 'Retry' }))
+        await userEvent.click(
+            screen.getByRole('button', { name: 'Retry' }),
+        )
 
         expect(await screen.findByText('Order confirmation')).toBeTruthy()
 
@@ -191,7 +236,9 @@ describe('EmailHistoryPage', () => {
 
         expect(await screen.findByText('Order confirmation')).toBeTruthy()
 
-        await userEvent.click(screen.getByRole('button', { name: 'Next' }))
+        await userEvent.click(
+            screen.getByRole('button', { name: 'Next' }),
+        )
 
         expect(
             await screen.findByText('Payment confirmation'),
@@ -199,7 +246,9 @@ describe('EmailHistoryPage', () => {
 
         expect(screen.getByText('Page 2')).toBeTruthy()
 
-        await userEvent.click(screen.getByRole('button', { name: 'Previous' }))
+        await userEvent.click(
+            screen.getByRole('button', { name: 'Previous' }),
+        )
 
         expect(await screen.findByText('Order confirmation')).toBeTruthy()
         expect(screen.getByText('Page 1')).toBeTruthy()
@@ -217,7 +266,7 @@ describe('EmailHistoryPage', () => {
         )
 
         expect(
-            await screen.findByTitle('Rendered email body')
+            await screen.findByTitle('Rendered email body'),
         ).toBeTruthy()
 
         expect(
@@ -295,5 +344,129 @@ describe('EmailHistoryPage', () => {
                 screen.queryByTitle('Rendered email body'),
             ).toBeNull()
         })
+    })
+
+    it('applies status and date filters', async () => {
+        renderHistory()
+
+        await screen.findByText('Order confirmation')
+
+        await userEvent.selectOptions(
+            screen.getByRole('combobox', { name: 'Status' }),
+            'FAILED',
+        )
+
+        fireEvent.change(screen.getByLabelText('From'), {
+            target: { value: '2027-01-01' },
+        })
+
+        fireEvent.change(screen.getByLabelText('To'), {
+            target: { value: '2027-01-02' },
+        })
+
+        await userEvent.click(
+            screen.getByRole('button', { name: 'Apply filters' }),
+        )
+
+        await waitFor(() => {
+            expect(
+                emailApi.getEmailHistoryCursor,
+            ).toHaveBeenLastCalledWith(
+                expect.objectContaining({
+                    status: 'FAILED',
+                    fromDate: new Date('2027-01-01').toISOString(),
+                    toDate: new Date('2027-01-02').toISOString(),
+                    size: 20,
+                }),
+            )
+        })
+    })
+
+    it('clears all selected filters', async () => {
+        renderHistory()
+
+        await screen.findByText('Order confirmation')
+
+        await userEvent.type(
+            screen.getByLabelText('Recipient'),
+            'alice@example.com',
+        )
+
+        await userEvent.selectOptions(
+            screen.getByRole('combobox', { name: 'Status' }),
+            'FAILED',
+        )
+
+        fireEvent.change(screen.getByLabelText('From'), {
+            target: { value: '2027-01-01' },
+        })
+
+        fireEvent.change(screen.getByLabelText('To'), {
+            target: { value: '2027-01-02' },
+        })
+
+        await userEvent.click(
+            screen.getByRole('button', { name: 'Clear' }),
+        )
+
+        expect(
+            screen.getByRole('combobox', { name: 'Status' }),
+        ).toHaveValue('')
+
+        await waitFor(() => {
+            expect(
+                emailApi.getEmailHistoryCursor,
+            ).toHaveBeenLastCalledWith(
+                expect.objectContaining({
+                    status: undefined,
+                    recipient: undefined,
+                    fromDate: undefined,
+                    toDate: undefined,
+                    size: 20,
+                }),
+            )
+        })
+    })
+
+    it('refreshes history and selected email details', async () => {
+        renderHistory()
+
+        await screen.findByText('Order confirmation')
+
+        await userEvent.click(
+            screen.getByRole('row', { name: 'View email 101' }),
+        )
+
+        await screen.findByTitle('Rendered email body')
+
+        await userEvent.click(
+            screen.getByRole('button', { name: 'Refresh' }),
+        )
+
+        await waitFor(() => {
+            expect(emailApi.getEmailHistoryCursor)
+                .toHaveBeenCalledTimes(2)
+
+            expect(emailApi.getEmailDetail)
+                .toHaveBeenCalledTimes(2)
+        })
+    })
+
+    it('shows an error when email details cannot be loaded', async () => {
+        emailApi.getEmailDetail.mockRejectedValueOnce(
+            new Error('Unable to load details'),
+        )
+
+        renderHistory()
+
+        await screen.findByText('Order confirmation')
+
+        await userEvent.click(
+            screen.getByRole('row', { name: 'View email 101' }),
+        )
+
+        expect(
+            await screen.findByText('Unable to load email details.'),
+        ).toBeInTheDocument()
     })
 })
