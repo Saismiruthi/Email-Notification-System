@@ -50,8 +50,7 @@ test('creates, edits and previews an email template', async ({ page }) => {
         sessionStorage.setItem('growfin.accessToken', token)
     }, createToken())
 
-    await page.route('**://localhost:8082/api/templates**', async (route) => {
-        const request = route.request()
+    await page.route('**/api/templates**', async (route) => {        const request = route.request()
         const url = new URL(request.url())
         const method = request.method()
 

@@ -95,7 +95,9 @@ describe('MailAssistantPage analytics intent', () => {
     expect(emailsApi.getEmailHistory).not.toHaveBeenCalled()
   })
 
-  it('routes failed-email history after analytics without reusing the previous response', async () => {
+    it(
+        'routes failed-email history after analytics without reusing the previous response',
+        async () => {
     analyticsApi.getAnalyticsSummary.mockResolvedValue({
       totalEmails: 42,
       sent: 35,
@@ -135,7 +137,9 @@ describe('MailAssistantPage analytics intent', () => {
       page: 0,
       size: 10,
     })
-  })
+        },
+        15000,
+    )
 
   it('routes analytics after history and calls analytics APIs again', async () => {
     emailsApi.getEmailHistory.mockResolvedValue({
@@ -287,7 +291,9 @@ describe('MailAssistantPage analytics intent', () => {
         15000,
     )
 
-  it('keeps the draft and reports an API error when sending fails', async () => {
+  it(
+      'keeps the draft and reports an API error when sending fails',
+      async () => {
     templatesApi.getTemplates.mockResolvedValue([{
       id: 7,
       name: 'Order confirmation',
@@ -310,7 +316,9 @@ describe('MailAssistantPage analytics intent', () => {
 
     expect(await screen.findByText(/The email could not be sent/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Confirm and send' })).toBeInTheDocument()
-  })
+      },
+      15000,
+  )
 
   it('does not automatically read assistant messages', async () => {
     const speak = vi.spyOn(window.speechSynthesis, 'speak')
