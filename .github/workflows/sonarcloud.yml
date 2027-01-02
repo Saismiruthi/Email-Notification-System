@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+      - feature/github-actions-ci
   pull_request:
     branches:
       - main
@@ -48,7 +49,6 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
-      # Generate temporary RSA keys required by backend tests.
       - name: Generate ephemeral JWT test keys
         working-directory: backend
         run: |
@@ -61,7 +61,6 @@ jobs:
             -pubout \
             -out secrets/public.pem
 
-      # Backend tests and JaCoCo coverage.
       - name: Generate backend coverage
         working-directory: backend
         run: ./mvnw clean verify
@@ -71,7 +70,7 @@ jobs:
           test -s backend/target/site/jacoco/jacoco.xml
           echo "Backend JaCoCo XML report found."
 
-      # Frontend installation and quality checks.
+      # Install dependencies before running frontend quality checks.
       - name: Install frontend dependencies
         working-directory: frontend
         run: npm ci
@@ -88,19 +87,18 @@ jobs:
         run: |
           test -s frontend/coverage/lcov.info
           echo "Frontend LCOV report found."
-          echo "Coverage report size:"
           wc -l frontend/coverage/lcov.info
 
       - name: Build frontend
         working-directory: frontend
         run: npm run build
 
-      # Secretless SonarCloud authentication using GitHub OIDC.
+      # Authenticate using GitHub OIDC.
       - name: Authenticate with SonarQube Cloud
         id: auth
         uses: SonarSource/sonarqube-auth-action@v1
 
-      # Run analysis and wait for the actual Quality Gate result.
+      # Analyze backend and frontend and wait for Quality Gate.
       - name: Run SonarCloud analysis
         uses: SonarSource/sonarqube-scan-action@v9.0.0
         with:
