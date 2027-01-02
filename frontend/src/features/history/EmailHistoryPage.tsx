@@ -372,6 +372,9 @@ export function EmailHistoryPage() {
                 title="Email details"
                 position="right"
                 size="lg"
+                closeButtonProps={{
+                    'aria-label': 'Close email details',
+                }}
                 p={{ base: 'md', sm: 'lg' }}
             >
                 {detailQuery.isLoading && (

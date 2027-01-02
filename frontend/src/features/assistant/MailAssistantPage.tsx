@@ -63,9 +63,109 @@ declare global {
     }
 }
 
-function extractEmail(text: string): string | undefined {
-    return text.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i)?.[0]
+
+function isAsciiLetterOrDigit(char: string | undefined): boolean {
+    if (!char) return false
+
+    const code = char.charCodeAt(0)
+
+    return (
+        (code >= 48 && code <= 57) ||
+        (code >= 65 && code <= 90) ||
+        (code >= 97 && code <= 122)
+    )
 }
+
+function isAsciiLetter(char: string | undefined): boolean {
+    if (!char) return false
+
+    const code = char.charCodeAt(0)
+
+    return (
+        (code >= 65 && code <= 90) ||
+        (code >= 97 && code <= 122)
+    )
+}
+
+function isLocalPartCharacter(char: string): boolean {
+    return isAsciiLetterOrDigit(char) || '._%+-'.includes(char)
+}
+
+function isDomainCharacter(char: string): boolean {
+    return isAsciiLetterOrDigit(char) || '.-'.includes(char)
+}
+
+function extractEmail(text: string): string | undefined {
+    let searchFrom = 0
+
+    while (searchFrom < text.length) {
+        const atIndex = text.indexOf('@', searchFrom)
+
+        if (atIndex === -1) return undefined
+
+        let localStart = atIndex - 1
+
+        while (
+            localStart >= 0 &&
+            isLocalPartCharacter(text[localStart])
+            ) {
+            localStart--
+        }
+
+        let domainEnd = atIndex + 1
+
+        while (
+            domainEnd < text.length &&
+            isDomainCharacter(text[domainEnd])
+            ) {
+            domainEnd++
+        }
+
+        // Ignore punctuation following an email address.
+        while (
+            domainEnd > atIndex + 1 &&
+            (text[domainEnd - 1] === '.' || text[domainEnd - 1] === '-')
+            ) {
+            domainEnd--
+        }
+
+        const localPart = text.slice(localStart + 1, atIndex)
+        const domain = text.slice(atIndex + 1, domainEnd)
+
+        const labels = domain.split('.')
+        const topLevelDomain = labels[labels.length - 1] ?? ''
+
+        const validLocalPart =
+            localPart.length > 0 &&
+            localPart.length <= 64 &&
+            !localPart.startsWith('.') &&
+            !localPart.endsWith('.') &&
+            !localPart.includes('..')
+
+        const validDomain =
+            domain.length <= 253 &&
+            labels.length >= 2 &&
+            labels.every((label) =>
+                label.length > 0 &&
+                isAsciiLetterOrDigit(label[0]) &&
+                isAsciiLetterOrDigit(label[label.length - 1]) &&
+                [...label].every(
+                    (char) => isAsciiLetterOrDigit(char) || char === '-',
+                ),
+            ) &&
+            topLevelDomain.length >= 2 &&
+            [...topLevelDomain].every(isAsciiLetter)
+
+        if (validLocalPart && validDomain) {
+            return text.slice(localStart + 1, domainEnd)
+        }
+
+        searchFrom = atIndex + 1
+    }
+
+    return undefined
+}
+
 
 function extractVariableValue(text: string, labels: string[]): string | undefined {
     for (const label of labels) {
@@ -76,15 +176,143 @@ function extractVariableValue(text: string, labels: string[]): string | undefine
     return undefined
 }
 
-function extractAmount(text: string): string | undefined {
-    const match = text.match(
-        /\bamount\b\s*(?:is|:|-)?\s*(?:₹|rs\.?|inr)?\s*([\d,]+(?:\.\d+)?)/i,
-    )
-    if (match?.[1]) return `₹${match[1]}`
 
-    const currencyMatch = text.match(/₹\s*([\d,]+(?:\.\d+)?)/)
-    return currencyMatch ? `₹${currencyMatch[1]}` : undefined
+function isAsciiDigit(char: string | undefined): boolean {
+    return char !== undefined && char >= '0' && char <= '9'
 }
+
+function isAsciiWordCharacter(char: string | undefined): boolean {
+    return (
+        isAsciiLetterOrDigit(char) ||
+        char === '_'
+    )
+}
+
+function skipWhitespace(text: string, start: number): number {
+    let index = start
+
+    while (index < text.length && text[index].trim() === '') {
+        index++
+    }
+
+    return index
+}
+
+function readAmountNumber(
+    text: string,
+    start: number,
+): string | undefined {
+    const numberStart = skipWhitespace(text, start)
+    let index = numberStart
+    let hasDigit = false
+
+    while (
+        index < text.length &&
+        (isAsciiDigit(text[index]) || text[index] === ',')
+        ) {
+        if (isAsciiDigit(text[index])) {
+            hasDigit = true
+        }
+
+        index++
+    }
+
+    if (
+        text[index] === '.' &&
+        isAsciiDigit(text[index + 1])
+    ) {
+        index++
+
+        while (isAsciiDigit(text[index])) {
+            hasDigit = true
+            index++
+        }
+    }
+
+    return hasDigit
+        ? text.slice(numberStart, index)
+        : undefined
+}
+
+function parseAmountAfterLabel(
+    text: string,
+    start: number,
+): string | undefined {
+    const lowerText = text.toLowerCase()
+    let index = skipWhitespace(text, start)
+
+    if (
+        lowerText.startsWith('is', index) &&
+        !isAsciiWordCharacter(lowerText[index + 2])
+    ) {
+        index += 2
+    } else if (text[index] === ':' || text[index] === '-') {
+        index++
+    }
+
+    index = skipWhitespace(text, index)
+
+    if (text[index] === '₹') {
+        index++
+    } else if (lowerText.startsWith('rs', index)) {
+        index += 2
+
+        if (text[index] === '.') {
+            index++
+        }
+    } else if (lowerText.startsWith('inr', index)) {
+        index += 3
+    }
+
+    return readAmountNumber(text, index)
+}
+
+function extractAmount(text: string): string | undefined {
+    const lowerText = text.toLowerCase()
+    let amountIndex = 0
+
+    while (amountIndex < text.length) {
+        amountIndex = lowerText.indexOf('amount', amountIndex)
+
+        if (amountIndex === -1) break
+
+        const before = lowerText[amountIndex - 1]
+        const after = lowerText[amountIndex + 6]
+
+        const wholeWord =
+            !isAsciiWordCharacter(before) &&
+            !isAsciiWordCharacter(after)
+
+        if (wholeWord) {
+            const amount = parseAmountAfterLabel(
+                text,
+                amountIndex + 6,
+            )
+
+            if (amount) return `₹${amount}`
+        }
+
+        amountIndex += 6
+    }
+
+    // Also support a rupee amount without the word "amount".
+    let rupeeIndex = 0
+
+    while (rupeeIndex < text.length) {
+        rupeeIndex = text.indexOf('₹', rupeeIndex)
+
+        if (rupeeIndex === -1) break
+
+        const amount = readAmountNumber(text, rupeeIndex + 1)
+
+        if (amount) return `₹${amount}`
+
+        rupeeIndex++
+    }
+
+    return undefined
+}
+
 
 function selectTemplate(templates: Template[]): Template | undefined {
     const preferred = templates.find((template) =>
