@@ -1,0 +1,15 @@
+﻿Backend: http://localhost:8082
+Workers per scenario: 5
+Rounds per worker per scenario: 2
+Scenarios: 11
+Expected requests: 110
+Collected request samples: 110
+Successful: 110
+Failed: 0
+PowerShell jobs started: 55
+Wall-clock seconds (includes PowerShell job startup and sequential scenario batches): 18.74
+Approximate successful throughput (requests/second, includes job startup): 5.87
+Request method: GET only
+Test data changed: No
+Emails sent: No
+Concurrency model: up to the configured number of workers per scenario; scenarios run one after another

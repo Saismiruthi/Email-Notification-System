@@ -29,7 +29,7 @@ test('redirects unauthenticated users to login', async ({ page }) => {
 test('logs in successfully and opens dashboard', async ({ page }) => {
     // Mock other API requests first.
     // Mock email API requests only.
-    await page.route('**://localhost:8081/api/emails**', async (route) => {
+    await page.route('**://localhost:8082/api/emails**', async (route) => {
         await route.fulfill({
             status: 200,
             contentType: 'application/json',

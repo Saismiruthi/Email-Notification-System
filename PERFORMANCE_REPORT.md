@@ -185,3 +185,28 @@ The following local files were recorded during the runs:
 - Five-worker run metadata: `performance-results/concurrent-run-fixed-20270102-082310.txt`
 - Ten-worker summary: `performance-results/concurrent-summary-fixed-20270102-082731.csv`
 - Ten-worker run metadata: `performance-results/concurrent-run-fixed-20270102-082731.txt`
+
+## 11. Post-Benchmark Database Verification
+
+**Verification date:** 2 January 2027
+
+After the performance benchmarks and local DLQ failure-recovery tests, the database record count was checked again.
+
+| Measure | Verified count |
+|---|---:|
+| Total email records | 100,003 |
+| Seeded benchmark records | 100,000 |
+| Additional non-seeded records | 3 |
+
+The seeded records were identified using the recipient prefix `seed-email-load-20270101-`.
+
+The additional records were retained as application test data. No seeded benchmark records were removed.
+
+### Final performance verification
+
+- Baseline: 110/110 successful GET requests.
+- Five-worker concurrent run: 110/110 successful GET requests.
+- Ten-worker concurrent run: 220/220 successful GET requests.
+- All 11 tested API scenarios completed successfully in the two corrected concurrent runs.
+
+The latest database count is a follow-up measurement after additional application testing. It does not replace the historical before-and-after Docker restart counts recorded in Section 8.

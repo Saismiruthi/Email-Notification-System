@@ -44,7 +44,7 @@ test('sends an email and verifies it in history', async ({ page }) => {
     }, createToken())
 
     // Mock template loading.
-    await page.route('**://localhost:8081/api/templates', async (route) => {
+    await page.route('**://localhost:8082/api/templates', async (route) => {
         await route.fulfill({
             status: 200,
             contentType: 'application/json',
@@ -53,7 +53,7 @@ test('sends an email and verifies it in history', async ({ page }) => {
     })
 
     // Mock email submission.
-    await page.route('**://localhost:8081/api/emails**', async (route) => {        if (route.request().method() === 'POST') {
+    await page.route('**://localhost:8082/api/emails**', async (route) => {        if (route.request().method() === 'POST') {
             submittedEmail = route.request().postDataJSON()
 
             await route.fulfill({
@@ -94,7 +94,7 @@ test('sends an email and verifies it in history', async ({ page }) => {
     })
 
     // Mock template preview.
-    await page.route('**://localhost:8081/api/templates/1/preview', async (route) => {
+    await page.route('**://localhost:8082/api/templates/1/preview', async (route) => {
         await route.fulfill({
             status: 200,
             contentType: 'application/json',
