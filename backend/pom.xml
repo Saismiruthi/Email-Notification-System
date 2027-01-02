@@ -20,12 +20,16 @@
     <name>email-notification</name>
     <description>Email Notification System</description>
 
-    <!-- Java Version -->
+    <!-- Java and Plugin Versions -->
     <properties>
         <java.version>17</java.version>
         <jacoco.version>0.8.12</jacoco.version>
         <pitest.version>1.18.2</pitest.version>
         <pitest.junit5.version>1.2.3</pitest.junit5.version>
+
+        <!-- Flyway versions aligned with TiDB support module -->
+        <flyway.version>11.9.0</flyway.version>
+        <flyway.tidb.version>10.26.5</flyway.tidb.version>
     </properties>
 
     <dependencies>
@@ -48,20 +52,38 @@
             <artifactId>spring-boot-starter-data-jpa</artifactId>
         </dependency>
 
+        <!-- MySQL / TiDB JDBC Driver -->
         <dependency>
             <groupId>com.mysql</groupId>
             <artifactId>mysql-connector-j</artifactId>
             <scope>runtime</scope>
         </dependency>
 
+        <!-- Spring Boot Flyway integration -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-flyway</artifactId>
         </dependency>
 
+        <!-- Flyway Core -->
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-core</artifactId>
+            <version>${flyway.version}</version>
+        </dependency>
+
+        <!-- Flyway MySQL support -->
         <dependency>
             <groupId>org.flywaydb</groupId>
             <artifactId>flyway-mysql</artifactId>
+            <version>${flyway.version}</version>
+        </dependency>
+
+        <!-- Flyway TiDB support -->
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-database-tidb</artifactId>
+            <version>${flyway.tidb.version}</version>
         </dependency>
 
         <!-- 4. SECURITY -->
@@ -135,12 +157,14 @@
             <scope>test</scope>
         </dependency>
 
+        <!-- H2 Testing -->
         <dependency>
             <groupId>com.h2database</groupId>
             <artifactId>h2</artifactId>
             <scope>test</scope>
         </dependency>
 
+        <!-- Testcontainers MySQL -->
         <dependency>
             <groupId>org.testcontainers</groupId>
             <artifactId>mysql</artifactId>
@@ -244,7 +268,6 @@
                 <configuration>
                     <mutationThreshold>60</mutationThreshold>
 
-                    <!-- Mutation analysis targets service/business logic only -->
                     <targetClasses>
                         <param>com.growfin.email.service.*</param>
                         <param>com.growfin.email.analytics.service.*</param>
