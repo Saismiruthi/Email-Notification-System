@@ -454,18 +454,29 @@ class EmailStateTransitionServiceTest {
     }
 
     @Test
-    void shouldUsePessimisticLookupForConcurrentCancellationAndRetry()
+    void shouldUseNativeRowLockForConcurrentCancellationAndRetry()
             throws Exception {
+
         EmailMessage email = email(10L, EmailStatus.QUEUED);
+
         when(emailMessageRepository.findByIdForUpdate(10L))
                 .thenReturn(Optional.of(email));
 
         transitionService.cancel(10L, "Cancelled");
 
         verify(emailMessageRepository).findByIdForUpdate(10L);
-        assertNotNull(EmailMessageRepository.class
-                .getMethod("findByIdForUpdate", Long.class)
-                .getAnnotation(org.springframework.data.jpa.repository.Lock.class));
+
+        org.springframework.data.jpa.repository.Query query =
+                EmailMessageRepository.class
+                        .getMethod("findByIdForUpdate", Long.class)
+                        .getAnnotation(
+                                org.springframework.data.jpa.repository.Query.class
+                        );
+
+        assertNotNull(query);
+        assertTrue(query.nativeQuery());
+        assertTrue(query.value().contains("FOR UPDATE"));
+        assertTrue(query.value().contains("email_messages"));
     }
 
     @Test

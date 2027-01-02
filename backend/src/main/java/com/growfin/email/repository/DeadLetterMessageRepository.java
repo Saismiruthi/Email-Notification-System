@@ -1,9 +1,7 @@
 package com.growfin.email.repository;
 
 import com.growfin.email.entity.DeadLetterMessage;
-import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -21,7 +19,9 @@ public interface DeadLetterMessageRepository
 
     boolean existsByEmailMessageId(Long emailMessageId);
 
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("SELECT d FROM DeadLetterMessage d WHERE d.id = :id")
+    @Query(
+            value = "SELECT * FROM dead_letter_messages WHERE id = :id FOR UPDATE",
+            nativeQuery = true
+    )
     Optional<DeadLetterMessage> findByIdForUpdate(@Param("id") Long id);
 }

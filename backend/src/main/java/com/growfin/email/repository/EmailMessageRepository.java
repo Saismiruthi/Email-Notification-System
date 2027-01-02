@@ -3,11 +3,9 @@ package com.growfin.email.repository;
 
 import com.growfin.email.entity.EmailMessage;
 import com.growfin.email.enums.EmailStatus;
-import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -45,8 +43,10 @@ public interface EmailMessageRepository
 
     Optional<EmailMessage> findByIdAndOwnerEmail(Long id, String ownerEmail);
 
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("SELECT e FROM EmailMessage e WHERE e.id = :id")
+    @Query(
+            value = "SELECT * FROM email_messages WHERE id = :id FOR UPDATE",
+            nativeQuery = true
+    )
     Optional<EmailMessage> findByIdForUpdate(@Param("id") Long id);
 
     @Query("""
