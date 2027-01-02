@@ -1,49 +1,107 @@
-# Deployment Plan — Initial Outline
+# Deployment Plan — Render Production Deployment
 
-> Planning draft. The target AWS services and deployment steps must be validated before deployment; no cloud resources are assumed to exist.
+## 1. Deployed architecture
 
-Frontend environment configuration uses `VITE_API_BASE_URL`; production CORS must explicitly allow only the deployed frontend origin. Development CORS is limited to `http://localhost:5173`. Static frontend assets can be deployed to S3/CloudFront while the Spring Boot API remains behind HTTPS.
+The application is deployed using Render and managed external services.
 
-## 1. Proposed AWS mapping
-- **Frontend:** Amazon S3 + CloudFront for a static React build.
-- **Backend:** Amazon ECS on Fargate for Spring Boot containers.
-- **Database:** Amazon RDS for MySQL.
-- **Message broker:** Amazon MQ for RabbitMQ, subject to broker/version and networking compatibility checks.
-- **Secrets:** AWS Secrets Manager or Systems Manager Parameter Store.
-- **Container images:** Amazon ECR.
-- **Logs/metrics:** Amazon CloudWatch.
-- **DNS/TLS:** Route 53 and AWS Certificate Manager, if a custom domain is used.
+| Component | Production service | Purpose |
+|---|---|---|
+| Frontend | Render | Hosts the React/Vite web application |
+| Backend | Render Web Service | Hosts the Spring Boot REST API and background processing components |
+| Database | TiDB Cloud | Managed MySQL-compatible database |
+| Message broker | CloudAMQP | Managed RabbitMQ broker |
+| Transactional email | Brevo | Sends real production email |
+| Source and CI | GitHub + GitHub Actions | Source control, pull-request validation and quality checks |
 
-## 2. Deployment sequence
-1. Create isolated development/staging/production configuration.
-2. Provision networking, security groups and secrets.
-3. Provision RDS MySQL and Amazon MQ for RabbitMQ.
-4. Build and push backend container image to ECR.
-5. Deploy backend and consumer services to ECS.
-6. Apply database migrations in a controlled release step.
-7. Publish React build to S3 and invalidate CloudFront cache.
-8. Run health checks and smoke tests.
-9. Verify template creation, trigger API, RabbitMQ processing and MailProvider delivery.
-10. Promote to production after approval.
+Production URLs:
 
-## 3. CI/CD
-GitHub Actions is the mentor-approved replacement for the Jenkins deliverable. Planned workflows:
-- Pull request: build backend/frontend, run tests, coverage checks and SonarQube Quality Gate.
-- Main branch: repeat validation and build versioned artifacts/images.
-- Deployment: deploy approved artifacts using GitHub environments and secrets.
+- Frontend: https://email-notification-frontend.onrender.com
+- Backend: https://email-notification-system-zgx5.onrender.com
+- Backend health endpoint: https://email-notification-system-zgx5.onrender.com/actuator/health
 
-## 4. Rollback
-- Keep the previous known-good container image and frontend artifact.
-- Roll back ECS services to the previous task definition/image.
-- Restore the previous frontend artifact and invalidate CDN cache.
-- Use backward-compatible database migrations; avoid destructive schema changes during the same release.
-- Do not blindly roll back database data. Define backup/restore and migration recovery procedures.
-- Check RabbitMQ backlog and in-flight messages after rollback; ensure consumers are compatible with queued message versions.
+The local Docker Compose environment is separate. It uses local MySQL, RabbitMQ and Mailpit for development and failure-recovery testing. Do not confuse local Mailpit delivery with production Brevo delivery.
 
-## 5. Items to finalise
-- AWS region and account/environment ownership.
-- Cost and free-tier constraints.
-- VPC/subnet and security-group design.
-- Production email provider (Mailpit is for local development/testing).
-- Domain, TLS and monitoring requirements.
-- Backup retention, RPO/RTO and operational ownership.
+## 2. Configuration and secrets
+
+Configure production values through the Render service environment settings and the corresponding managed-service dashboards. Required settings include:
+
+- Backend database connection details for TiDB Cloud.
+- CloudAMQP RabbitMQ connection details and credentials.
+- Brevo API credentials and sender configuration.
+- JWT signing/verification key configuration and issuer.
+- Frontend API base URL pointing to the deployed backend.
+- CORS allow-list containing the deployed frontend origin.
+
+Keep credentials, private signing keys and tokens in the hosting provider's secret/environment settings. Never commit them to Git or include them in screenshots, logs or documentation. Rotate any credential that may have been exposed.
+
+## 3. Deployment procedure
+
+1. Make and review changes on a feature branch.
+2. Run backend tests and quality checks, and frontend lint, unit tests and production build locally.
+3. Open a pull request and wait for the required GitHub Actions checks and SonarCloud quality gate.
+4. Merge the approved pull request into the deployment branch.
+5. Confirm the Render service is connected to the intended repository and branch.
+6. If Auto-Deploy is enabled, wait for Render to deploy the new commit. If it is disabled, start a manual deployment from the Render dashboard.
+7. Open the Render deployment/event entry and confirm the deployment reaches **Live**.
+8. Check the backend health endpoint.
+9. Open the deployed frontend and perform smoke checks:
+   - Admin login and dashboard.
+   - Template list and backend-rendered preview.
+   - Send a controlled test email and confirm `SENT` plus actual inbox receipt.
+   - Email history and filters.
+   - Admin DLQ page.
+   - Responsive layout at mobile and desktop viewports.
+10. Review application logs for startup errors, database connection failures, RabbitMQ connection failures and email-provider errors.
+
+The production deployment observed during the January 2, 2027 verification was live at commit `1e29548`.
+
+## 4. Rollback procedure (Render)
+
+Rollback is the recovery action used when a newly deployed application version causes a production problem.
+
+1. Open the Render Dashboard and select the affected service.
+2. Open **Events** (or the service's deployment history).
+3. Identify the most recent previous deployment that is known to have worked.
+4. Confirm the commit/deployment identifier before taking action.
+5. Use the **Rollback** control beside that previous successful deployment, if available for the service.
+6. Wait for Render to complete the rollback and show the restored deployment as **Live**.
+7. Verify the service health endpoint and inspect logs.
+8. Run the production smoke checks most relevant to the incident, especially login, database access, RabbitMQ processing and email delivery.
+9. Record the incident, failed deployment commit, restored commit and verification outcome.
+
+**Important:** Do not roll back blindly if the new release includes database schema changes or messages that are incompatible with the older application version. Prefer backward-compatible Flyway migrations. Review migration compatibility and queued RabbitMQ messages before restoring an older backend version. Do not attempt to reverse database data changes simply by rolling back the application.
+
+### Rollback verification status
+
+The Render Events page was inspected on January 2, 2027. It showed the current live deployment at commit `1e29548`, earlier successful deployments (including `0fabf64`), and a **Rollback** control beside previous successful deployments.
+
+A rollback was **not executed** because the production application was working correctly. Therefore, the availability of the Render rollback control and the documented procedure are confirmed, but an actual rollback drill remains untested. If a drill is required, perform it in a staging/non-production service first.
+
+## 5. Post-deployment monitoring
+
+After every deployment:
+
+- Confirm Render reports the intended commit as Live.
+- Check the backend health endpoint and Render logs.
+- Check database and RabbitMQ connectivity.
+- Send a controlled test email and verify the final status and inbox receipt.
+- Review email history and DLQ status.
+- Monitor failed email counts, retry activity and queue backlog.
+- Keep the previous known-good deployment identifiable for recovery.
+
+## 6. CI/CD and quality gates
+
+GitHub Actions is used for automated validation. The repository contains workflows for backend quality, pull-request validation, commit-message validation and SonarCloud analysis. The recorded project verification includes backend tests, JaCoCo line coverage enforcement, PIT mutation testing, frontend linting, Vitest, Playwright and production build checks.
+
+Consult the latest GitHub Actions run and SonarCloud project for current results rather than relying only on historical README figures.
+
+## 7. Environment distinction
+
+| Area | Local development/testing | Production |
+|---|---|---|
+| Frontend/backend | Local Docker Compose | Render |
+| Database | Local MySQL container | TiDB Cloud |
+| RabbitMQ | Local RabbitMQ container | CloudAMQP |
+| Email provider | Mailpit | Brevo |
+| Purpose | Development, integration and failure-recovery tests | Real application use and transactional email delivery |
+

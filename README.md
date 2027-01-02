@@ -277,13 +277,35 @@ A replay test was confirmed with a `SUCCESS` audit record and a delivered email 
 - [AI-Assisted Development Log](AI_LOG.md)
 - [Frontend Documentation](frontend/README.md)
 
+## Production Deployment and Smoke Verification
+
+The application is deployed on Render. The production backend deployment visible in Render Events was live on **January 2, 2027**, at commit `1e29548`. The frontend and backend production URLs are listed above.
+
+Production smoke checks completed:
+
+- Admin login and dashboard loading.
+- Template listing, creation, placeholder detection, backend-rendered preview, editing and deletion of a temporary test template.
+- Email submission and processing status transition from `PROCESSING` to `SENT`.
+- Actual receipt of a test email in the recipient's inbox.
+- Email history listing and recipient/status filtering.
+- Admin DLQ page loading and the empty-state display.
+- Mobile viewport checks at 412 × 924 for Dashboard, Templates, Send Email, Email History, Mail Assistant and DLQ.
+
+The production DLQ was empty during the check. Failure/retry exhaustion and DLQ replay were verified separately in the local Docker environment; no artificial failure was introduced in production.
+
+The Render dashboard showed earlier successful deployments and a rollback control for previous deployments. **A production rollback was not executed**, to avoid disrupting the working application. The documented rollback procedure is in [docs/deployment-plan.md](docs/deployment-plan.md).
+
+Previously recorded automated quality results:
+
+- Backend: 191 tests passed; JaCoCo 80% line-coverage requirement passed; PIT mutation coverage 91% (260 of 287 mutations killed).
+- Frontend: 64 Vitest tests passed across 14 test files; 6 Playwright E2E tests passed in each of 3 consecutive runs (18 successful executions); TypeScript/Vite production build succeeded.
+- CI workflows and SonarCloud quality-gate checks were previously reported as passing for the merged pull request. See the GitHub Actions run history for the authoritative current status.
+
+Local performance benchmarks and local Docker failure-recovery results are documented separately and should not be interpreted as production capacity tests.
+
 ## Project Status
 
-The core backend, frontend, asynchronous email processing, retry and DLQ workflows have been implemented and deployed.
-
-Functional verification, email delivery testing, responsive UI checks, backend quality checks, frontend unit tests, Playwright E2E tests and local performance benchmarks have been completed as documented above.
-
-Final GitHub Actions verification, SonarCloud quality gate confirmation, deployment rollback verification and final documentation/demo preparation remain part of the project completion checklist.
+Core implementation, deployment and the production smoke checks listed above are complete. Remaining operational/documentation work is to keep deployment notes current and, if required, perform a controlled rollback drill in a non-production environment. A production rollback has not been tested.
 
 ## Author
 
