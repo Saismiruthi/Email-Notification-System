@@ -1,11 +1,26 @@
+
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
 
-// https://vite.dev/config/
 export default defineConfig({
-  plugins: [react()],
-  test: {
-    environment: 'jsdom',
-    setupFiles: './src/test/setup.ts',
-  },
+    plugins: [react()],
+    test: {
+        environment: 'jsdom',
+        setupFiles: './src/test/setup.ts',
+        include: ['src/**/*.test.ts', 'src/**/*.test.tsx'],
+        pool: 'threads',
+        maxWorkers: 1,
+        coverage: {
+            provider: 'v8',
+            reporter: ['text', 'html', 'lcov'],
+            reportsDirectory: './coverage',
+            include: ['src/**/*.{ts,tsx}'],
+            exclude: [
+                'src/**/*.test.ts',
+                'src/**/*.test.tsx',
+                'src/test/**',
+                'src/**/*.d.ts',
+            ],
+        },
+    },
 })

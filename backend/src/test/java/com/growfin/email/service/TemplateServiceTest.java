@@ -66,6 +66,7 @@ class TemplateServiceTest {
 
         assertEquals("Welcome", response.name());
         assertEquals("Welcome {{name}}", response.subject());
+        assertEquals("<h1>Hello {{name}}</h1>", response.htmlBody());
         verify(templateRepository).save(any(EmailTemplate.class));
     }
 
@@ -138,6 +139,54 @@ class TemplateServiceTest {
 
         assertEquals("Updated Welcome", response.name());
         assertEquals("Hi {{name}}", response.subject());
+        assertEquals("<p>Welcome {{name}}</p>", response.htmlBody());
+    }
+
+    @Test
+    void shouldRejectUpdatingTemplateWithAnotherTemplatesName() {
+        EmailTemplate other = new EmailTemplate();
+        other.setId(2L);
+        other.setName("Existing Name");
+
+        CreateTemplateRequest updateRequest = new CreateTemplateRequest(
+                "Existing Name",
+                "Hi {{name}}",
+                "<p>Body</p>"
+        );
+
+        when(templateRepository.findById(1L))
+                .thenReturn(Optional.of(template));
+        when(templateRepository.findByName("Existing Name"))
+                .thenReturn(Optional.of(other));
+
+        assertThrows(
+                DuplicateResourceException.class,
+                () -> templateService.updateTemplate(1L, updateRequest)
+        );
+
+        verify(templateRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldAllowUpdatingTemplateKeepingSameName() {
+        CreateTemplateRequest updateRequest = new CreateTemplateRequest(
+                "Welcome",
+                "Updated Subject",
+                "<p>Updated Body</p>"
+        );
+
+        when(templateRepository.findById(1L))
+                .thenReturn(Optional.of(template));
+        when(templateRepository.findByName("Welcome"))
+                .thenReturn(Optional.of(template));
+        when(templateRepository.save(any(EmailTemplate.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        TemplateResponse response =
+                templateService.updateTemplate(1L, updateRequest);
+
+        assertEquals("Updated Subject", response.subject());
+        assertEquals("<p>Updated Body</p>", response.htmlBody());
     }
 
     @Test

@@ -9,6 +9,9 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.amqp.core.Message;
+import org.springframework.amqp.core.MessageProperties;
+import org.springframework.amqp.core.ReturnedMessage;
 import org.springframework.amqp.rabbit.connection.CorrelationData;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 
@@ -115,5 +118,67 @@ class EmailRetryServiceTest {
         assertTrue(exception.getMessage().contains("Failed to publish"));
 
         verifyNoInteractions(deadLetterService);
+    }
+
+    @Test
+    void shouldPublishToRetryQueueAtMaxRetryBoundary() {
+        EmailEvent boundaryEvent = new EmailEvent(
+                10L,
+                "EMAIL_SEND",
+                EmailStateTransitionService.MAX_RETRIES
+        );
+        acknowledgeRabbitMessage();
+
+        emailRetryService.handleFailure(boundaryEvent);
+
+        verify(rabbitTemplate).convertAndSend(
+                eq(RabbitMQConfig.EMAIL_EXCHANGE),
+                eq(RabbitMQConfig.EMAIL_RETRY_ROUTING_KEY),
+                eq(boundaryEvent),
+                any(CorrelationData.class)
+        );
+        verifyNoInteractions(deadLetterService);
+    }
+
+    @Test
+    void shouldMarkEmailPermanentlyFailedAfterMovingToDlq() {
+        EmailEvent exhaustedEvent =
+                new EmailEvent(10L, "EMAIL_SEND", 6);
+        acknowledgeRabbitMessage();
+
+        emailRetryService.handleFailure(exhaustedEvent);
+
+        verify(deadLetterService).markEmailPermanentlyFailed(
+                10L,
+                "Maximum retry attempts exceeded"
+        );
+    }
+
+    @Test
+    void shouldThrowExceptionWhenRabbitMqReturnsMessage() {
+        doAnswer(invocation -> {
+            CorrelationData correlationData = invocation.getArgument(3);
+            correlationData.setReturned(new ReturnedMessage(
+                    new Message(new byte[0], new MessageProperties()),
+                    312,
+                    "NO_ROUTE",
+                    RabbitMQConfig.EMAIL_EXCHANGE,
+                    RabbitMQConfig.EMAIL_RETRY_ROUTING_KEY
+            ));
+            correlationData.getFuture().complete(
+                    new CorrelationData.Confirm(true, null)
+            );
+            return null;
+        }).when(rabbitTemplate).convertAndSend(
+                anyString(),
+                anyString(),
+                any(EmailEvent.class),
+                any(CorrelationData.class)
+        );
+
+        assertThrows(
+                IllegalStateException.class,
+                () -> emailRetryService.handleFailure(event)
+        );
     }
 }

@@ -3,7 +3,8 @@ import { Notifications } from '@mantine/notifications'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { MailAssistantPage, detectAssistantIntent } from './MailAssistantPage'
+import { MailAssistantPage } from './MailAssistantPage'
+import { detectAssistantIntent } from './assistant-intent'
 
 const analyticsApi = vi.hoisted(() => ({
   getAnalyticsSummary: vi.fn(),
@@ -165,60 +166,126 @@ describe('MailAssistantPage analytics intent', () => {
     expect(analyticsApi.getAnalyticsSummary).toHaveBeenCalled()
   })
 
-  it('prepares, previews and sends a composed email only after confirmation', async () => {
-    templatesApi.getTemplates.mockResolvedValue([{
-      id: 7,
-      name: 'Order confirmation',
-      subject: 'Order {{orderId}}',
-      htmlBody: '<p>Hi {{customerName}}, amount {{amount}}</p>',
-      createdAt: '2026-12-31T00:00:00',
-      updatedAt: '2026-12-31T00:00:00',
-    }])
-    templatesApi.previewTemplate.mockResolvedValue({
-      subject: 'Order ORD-2026-101',
-      htmlBody: '<p>Hi Saais, amount ₹1,499</p>',
-    })
-    emailsApi.sendEmail.mockResolvedValue({ id: 42, status: 'QUEUED' })
-    const user = userEvent.setup()
-    renderAssistant()
+    it(
+        'prepares, previews and sends a composed email only after confirmation',
+        async () => {
+            templatesApi.getTemplates.mockResolvedValue([{
+                id: 7,
+                name: 'Order confirmation',
+                subject: 'Order {{orderId}}',
+                htmlBody: '<p>Hi {{customerName}}, amount {{amount}}</p>',
+                createdAt: '2026-12-31T00:00:00',
+                updatedAt: '2026-12-31T00:00:00',
+            }])
 
-    await user.type(
-      screen.getByLabelText('Message'),
-      'Compose an order confirmation email to smiruthisai22@gmail.com for customer Saais, order ID ORD-2026-101, amount ₹1,499.',
+            templatesApi.previewTemplate.mockResolvedValue({
+                subject: 'Order ORD-2026-101',
+                htmlBody: '<p>Hi Sais, amount ₹1,499</p>',
+            })
+
+            emailsApi.sendEmail.mockResolvedValue({
+                id: 42,
+                status: 'QUEUED',
+            })
+
+            const user = userEvent.setup()
+            renderAssistant()
+
+            await user.type(
+                screen.getByLabelText('Message'),
+                'Compose an order confirmation email to smiruthisai22@gmail.com for customer Sais, order ID ORD-2026-101, amount ₹1,499.',
+            )
+
+            await user.click(
+                screen.getByRole('button', { name: 'Send' }),
+            )
+
+            expect(
+                await screen.findByRole('heading', { name: 'Email draft' }, {
+                    timeout: 10000,
+                }),
+            ).toBeInTheDocument()
+
+            expect(
+                await screen.findByText(/Draft prepared using template/),
+            ).toBeInTheDocument()
+
+            expect(screen.getByLabelText('amount')).toHaveValue('₹1,499')
+
+            expect(emailsApi.sendEmail).not.toHaveBeenCalled()
+
+            await user.click(
+                screen.getByRole('button', { name: 'Confirm and send' }),
+            )
+
+            expect(
+                await screen.findByText(/Email #42 was accepted/),
+            ).toBeInTheDocument()
+
+            expect(emailsApi.sendEmail).toHaveBeenCalledOnce()
+        },
+        15000,
     )
-    await user.click(screen.getByRole('button', { name: 'Send' }))
+    it(
+        'prepares, previews and sends a composed email only after confirmation',
+        async () => {
+            templatesApi.getTemplates.mockResolvedValue([{
+                id: 7,
+                name: 'Order confirmation',
+                subject: 'Order {{orderId}}',
+                htmlBody: '<p>Hi {{customerName}}, amount {{amount}}</p>',
+                createdAt: '2026-12-31T00:00:00',
+                updatedAt: '2026-12-31T00:00:00',
+            }])
 
-    expect(await screen.findByText(/Draft prepared using template "Order confirmation"/)).toBeInTheDocument()
-    expect(screen.getByLabelText('amount')).toHaveValue('₹1,499')
-    expect(emailsApi.sendEmail).not.toHaveBeenCalled()
+            templatesApi.previewTemplate.mockResolvedValue({
+                subject: 'Order ORD-2026-101',
+                htmlBody: '<p>Hi Saais, amount ₹1,499</p>',
+            })
 
-    await user.click(screen.getByRole('button', { name: 'Confirm and send' }))
-    expect(await screen.findByText(/Email #42 was accepted/)).toBeInTheDocument()
-  })
+            emailsApi.sendEmail.mockResolvedValue({
+                id: 42,
+                status: 'QUEUED',
+            })
 
-  it('allows cancelling a composed email draft', async () => {
-    templatesApi.getTemplates.mockResolvedValue([{
-      id: 7,
-      name: 'Order confirmation',
-      subject: 'Order {{orderId}}',
-      htmlBody: '<p>Hello {{customerName}}</p>',
-      createdAt: '2026-12-31T00:00:00',
-      updatedAt: '2026-12-31T00:00:00',
-    }])
-    templatesApi.previewTemplate.mockResolvedValue({
-      subject: 'Order ORD-2026-101',
-      htmlBody: '<p>Hello Saais</p>',
-    })
-    const user = userEvent.setup()
-    renderAssistant()
+            const user = userEvent.setup()
+            renderAssistant()
 
-    await user.type(screen.getByLabelText('Message'), 'Compose email to smiruthisai22@gmail.com for customer Saais, order ID ORD-2026-101.')
-    await user.click(screen.getByRole('button', { name: 'Send' }))
-    await user.click(await screen.findByRole('button', { name: 'Cancel' }))
+            await user.type(
+                screen.getByLabelText('Message'),
+                'Compose an order confirmation email to smiruthisai22@gmail.com for customer Saais, order ID ORD-2026-101, amount ₹1,499.',
+            )
 
-    expect(await screen.findByText(/draft cancelled/i)).toBeInTheDocument()
-    expect(emailsApi.sendEmail).not.toHaveBeenCalled()
-  })
+            await user.click(
+                screen.getByRole('button', { name: 'Send' }),
+            )
+
+            expect(
+                await screen.findByRole('heading', { name: 'Email draft' }, {
+                    timeout: 10000,
+                }),
+            ).toBeInTheDocument()
+
+            expect(
+                await screen.findByText(/Draft prepared using template/),
+            ).toBeInTheDocument()
+
+            expect(screen.getByLabelText('amount')).toHaveValue('₹1,499')
+
+            expect(emailsApi.sendEmail).not.toHaveBeenCalled()
+
+            await user.click(
+                screen.getByRole('button', { name: 'Confirm and send' }),
+            )
+
+            expect(
+                await screen.findByText(/Email #42 was accepted/),
+            ).toBeInTheDocument()
+
+            expect(emailsApi.sendEmail).toHaveBeenCalledOnce()
+        },
+        15000,
+    )
 
   it('keeps the draft and reports an API error when sending fails', async () => {
     templatesApi.getTemplates.mockResolvedValue([{

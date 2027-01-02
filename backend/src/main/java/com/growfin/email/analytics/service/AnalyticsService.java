@@ -44,7 +44,7 @@ public class AnalyticsService {
         );
 
         for (Object[] row : results) {
-            EmailStatus status = (EmailStatus) row[0];
+            EmailStatus status = convertToEmailStatus(row[0]);
             long count = ((Number) row[1]).longValue();
             counts.put(status, count);
         }
@@ -93,7 +93,7 @@ public class AnalyticsService {
 
         for (Object[] row : results) {
             LocalDate date = convertToLocalDate(row[0]);
-            EmailStatus status = (EmailStatus) row[1];
+            EmailStatus status = convertToEmailStatus(row[1]);
             long count = ((Number) row[2]).longValue();
 
             dailyCounts.computeIfAbsent(date, key -> emptyCounts())
@@ -133,13 +133,19 @@ public class AnalyticsService {
         return counts;
     }
 
+
     private LocalDate convertToLocalDate(Object value) {
+
         if (value instanceof LocalDate date) {
             return date;
         }
 
-        if (value instanceof Date date) {
+        if (value instanceof java.sql.Date date) {
             return date.toLocalDate();
+        }
+
+        if (value instanceof java.sql.Timestamp timestamp) {
+            return timestamp.toLocalDateTime().toLocalDate();
         }
 
         if (value instanceof LocalDateTime dateTime) {
@@ -148,7 +154,25 @@ public class AnalyticsService {
 
         throw new IllegalStateException(
                 "Unsupported date value returned by analytics query: "
+                        + (value == null ? "null" : value.getClass().getName())
+        );
+    }
+
+    private EmailStatus convertToEmailStatus(Object value) {
+
+        if (value instanceof EmailStatus status) {
+            return status;
+        }
+
+        if (value instanceof String status) {
+            return EmailStatus.valueOf(status);
+        }
+
+        throw new IllegalStateException(
+                "Unsupported email status returned by analytics query: "
                         + value
         );
     }
+
+
 }

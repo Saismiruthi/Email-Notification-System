@@ -1,10 +1,12 @@
 
 package com.growfin.email.controller;
 
+import com.growfin.email.dto.EmailOperationResponse;
 import com.growfin.email.dto.SendEmailResponse;
 import com.growfin.email.dto.TestEmailResponse;
 import com.growfin.email.enums.EmailStatus;
 import com.growfin.email.exception.GlobalExceptionHandler;
+import com.growfin.email.exception.InvalidStateException;
 import com.growfin.email.exception.ResourceNotFoundException;
 import com.growfin.email.service.EmailService;
 import com.growfin.email.service.EmailStateTransitionService;
@@ -182,5 +184,48 @@ class EmailControllerTest {
                 .andExpect(jsonPath("$.status").value(404))
                 .andExpect(jsonPath("$.errorCode").value("RESOURCE_NOT_FOUND"))
                 .andExpect(jsonPath("$.path").value("/api/emails"));
+    }
+
+    @Test
+    void shouldCancelEmail() throws Exception {
+        when(stateTransitionService.cancel(10L, "No longer needed"))
+                .thenReturn(new EmailOperationResponse(
+                        10L,
+                        EmailStatus.CANCELLED,
+                        "CANCEL"
+                ));
+
+        mockMvc.perform(post("/api/emails/10/cancel")
+                        .param("reason", "No longer needed"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.emailId").value(10))
+                .andExpect(jsonPath("$.status").value("CANCELLED"))
+                .andExpect(jsonPath("$.operation").value("CANCEL"));
+
+        verify(stateTransitionService).cancel(10L, "No longer needed");
+    }
+
+    @Test
+    void shouldRetryEmailAndReturnConflictOnInvalidState() throws Exception {
+        when(stateTransitionService.retry(10L, "Retry"))
+                .thenReturn(new EmailOperationResponse(
+                        10L,
+                        EmailStatus.QUEUED,
+                        "RETRY"
+                ));
+
+        mockMvc.perform(post("/api/emails/10/retry")
+                        .param("reason", "Retry"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.emailId").value(10))
+                .andExpect(jsonPath("$.status").value("QUEUED"))
+                .andExpect(jsonPath("$.operation").value("RETRY"));
+
+        when(stateTransitionService.retry(11L, null))
+                .thenThrow(new InvalidStateException("Cannot retry"));
+
+        mockMvc.perform(post("/api/emails/11/retry"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errorCode").value("INVALID_STATE"));
     }
 }

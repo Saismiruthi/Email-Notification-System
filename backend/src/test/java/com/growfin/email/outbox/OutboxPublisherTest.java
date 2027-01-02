@@ -9,6 +9,9 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.amqp.core.Message;
+import org.springframework.amqp.core.MessageProperties;
+import org.springframework.amqp.core.ReturnedMessage;
 import org.springframework.amqp.rabbit.connection.CorrelationData;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import tools.jackson.databind.ObjectMapper;
@@ -171,5 +174,53 @@ class OutboxPublisherTest {
 
         verifyNoInteractions(rabbitTemplate);
         verify(outboxEventRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldKeepEventPendingWhenRabbitMqReturnsMessage() throws Exception {
+        when(outboxEventRepository
+                .findTop100ByStatusOrderByCreatedAtAsc("PENDING"))
+                .thenReturn(List.of(outboxEvent));
+        when(objectMapper.readValue(outboxEvent.getPayload(), EmailEvent.class))
+                .thenReturn(emailEvent);
+
+        doAnswer(invocation -> {
+            CorrelationData correlationData = invocation.getArgument(3);
+            correlationData.setReturned(new ReturnedMessage(
+                    new Message(new byte[0], new MessageProperties()),
+                    312,
+                    "NO_ROUTE",
+                    RabbitMQConfig.EMAIL_EXCHANGE,
+                    RabbitMQConfig.EMAIL_ROUTING_KEY
+            ));
+            correlationData.getFuture().complete(new CorrelationData.Confirm(true, null));
+            return null;
+        }).when(rabbitTemplate).convertAndSend(
+                anyString(),
+                anyString(),
+                any(EmailEvent.class),
+                any(CorrelationData.class)
+        );
+
+        outboxPublisher.publishPendingEvents();
+
+        assertEquals("PENDING", outboxEvent.getStatus());
+        assertEquals(1, outboxEvent.getPublishAttempts());
+        verify(outboxEventRepository).save(outboxEvent);
+    }
+
+    @Test
+    void shouldKeepEventPendingWhenExceptionHasNullMessage() throws Exception {
+        when(outboxEventRepository
+                .findTop100ByStatusOrderByCreatedAtAsc("PENDING"))
+                .thenReturn(List.of(outboxEvent));
+        when(objectMapper.readValue(outboxEvent.getPayload(), EmailEvent.class))
+                .thenThrow(new RuntimeException());
+
+        outboxPublisher.publishPendingEvents();
+
+        assertEquals("PENDING", outboxEvent.getStatus());
+        assertEquals(1, outboxEvent.getPublishAttempts());
+        verify(outboxEventRepository).save(outboxEvent);
     }
 }

@@ -164,4 +164,88 @@ class AnalyticsServiceTest {
             assertEquals(0L, day.cancelled());
         }
     }
+
+    @Test
+    void shouldSupportLocalDateAndLocalDateTimeFromDailyActivityQuery() {
+        LocalDate day1 = LocalDate.of(2026, 12, 1);
+        LocalDate day2 = LocalDate.of(2026, 12, 2);
+        when(repository.findDailyEmailActivity(
+                eq(EmailSourceType.NORMAL.name()),
+                any(LocalDateTime.class),
+                any(LocalDateTime.class)
+        )).thenReturn(List.of(
+                new Object[]{day1, EmailStatus.SENT, 4L},
+                new Object[]{day2.atTime(9, 30), EmailStatus.FAILED, 1L}
+        ));
+
+        List<DailyEmailActivityResponse> response =
+                analyticsService.getDailyActivity(day1, day2);
+
+        assertEquals(2, response.size());
+        assertEquals(day1, response.get(0).date());
+        assertEquals(4L, response.get(0).sent());
+        assertEquals(day2, response.get(1).date());
+        assertEquals(1L, response.get(1).failed());
+    }
+
+    @Test
+    void shouldThrowExceptionForUnsupportedDateTypeInDailyActivity() {
+        LocalDate day = LocalDate.of(2026, 12, 1);
+        when(repository.findDailyEmailActivity(
+                eq(EmailSourceType.NORMAL.name()),
+                any(LocalDateTime.class),
+                any(LocalDateTime.class)
+        )).thenReturn(List.<Object[]>of(
+                new Object[]{"2026-12-01", EmailStatus.SENT, 1L}
+        ));
+
+        assertThrows(
+                IllegalStateException.class,
+                () -> analyticsService.getDailyActivity(day, day)
+        );
+    }
+    @Test
+    void shouldCalculateSummaryWithStringStatusFromNativeQuery() {
+
+        LocalDate from = LocalDate.of(2026, 12, 1);
+        LocalDate to = LocalDate.of(2026, 12, 7);
+
+        when(repository.countEmailsByStatus(
+                eq(EmailSourceType.NORMAL),
+                any(LocalDateTime.class),
+                any(LocalDateTime.class)
+        )).thenReturn(List.of(
+                new Object[]{"SENT", 70L},
+                new Object[]{"FAILED", 10L}
+        ));
+
+        AnalyticsSummaryResponse response =
+                analyticsService.getSummary(from, to);
+
+        assertEquals(80L, response.totalEmails());
+        assertEquals(70L, response.sent());
+        assertEquals(10L, response.failed());
+        assertEquals(87.5, response.successRate());
+    }
+    @Test
+    void shouldHandleStringStatusFromNativeDailyQuery() {
+
+        LocalDate day = LocalDate.of(2026, 12, 1);
+
+        when(repository.findDailyEmailActivity(
+                eq(EmailSourceType.NORMAL.name()),
+                any(LocalDateTime.class),
+                any(LocalDateTime.class)
+        )).thenReturn(List.of(
+                new Object[]{Date.valueOf(day), "SENT", 4L},
+                new Object[]{Date.valueOf(day), "FAILED", 2L}
+        ));
+
+        List<DailyEmailActivityResponse> response =
+                analyticsService.getDailyActivity(day, day);
+
+        assertEquals(1, response.size());
+        assertEquals(4L, response.get(0).sent());
+        assertEquals(2L, response.get(0).failed());
+    }
 }

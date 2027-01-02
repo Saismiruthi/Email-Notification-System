@@ -1,4 +1,4 @@
-
+docker compose config --quiet
 # Java / Maven
 target/
 *.class
@@ -32,3 +32,7 @@ Thumbs.db
 
 # IntelliJ compiled output
 /out/
+
+# Playwright generated files
+frontend/test-results/
+frontend/playwright-report/

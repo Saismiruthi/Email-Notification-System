@@ -44,11 +44,14 @@ export function AppShellLayout() {
   const location = useLocation()
   const navigate = useNavigate()
 
-  const handleLogout = () => {
-    logout()
-    queryClient.clear()
-    navigate('/login', { replace: true })
-  }
+    const handleLogout = async () => {
+        try {
+            await logout()
+        } finally {
+            queryClient.clear()
+            await navigate('/login', { replace: true })
+        }
+    }
 
   const renderNav = (label: string, path: string, Icon: typeof LayoutDashboard) => (
     <NavLink
@@ -57,8 +60,8 @@ export function AppShellLayout() {
       leftSection={<Icon size={18} />}
       active={location.pathname === path}
       onClick={() => {
-        navigate(path)
-        close()
+          void navigate(path)
+          close()
       }}
       styles={{
         root: {
@@ -102,8 +105,15 @@ export function AppShellLayout() {
                 {user?.role}
               </Text>
             </Box>
-            <Menu shadow="md" width={280} position="bottom-end" withArrow>
-              <Menu.Target>
+              <Menu
+                  shadow="md"
+                  width={280}
+                  position="bottom-end"
+                  withArrow
+                  withinPortal={false}
+                  transitionProps={{ duration: 0 }}
+              >
+                  <Menu.Target>
                 <Avatar
                   color="teal"
                   radius="xl"
@@ -123,14 +133,12 @@ export function AppShellLayout() {
                 <Menu.Divider />
                 <Menu.Item
                   leftSection={<UserRound size={16} />}
-                  onClick={() => navigate('/profile')}
-                >
+                  onClick={() => void navigate('/profile')}                >
                   Profile
                 </Menu.Item>
                 <Menu.Item
                   leftSection={<Settings size={16} />}
-                  onClick={() => navigate('/account-details')}
-                >
+                  onClick={() => void navigate('/account-details')}                >
                   Account Details
                 </Menu.Item>
                 <Menu.Divider />
