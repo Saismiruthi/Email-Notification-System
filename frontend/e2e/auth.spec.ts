@@ -29,7 +29,7 @@ test('redirects unauthenticated users to login', async ({ page }) => {
 test('logs in successfully and opens dashboard', async ({ page }) => {
     // Mock other API requests first.
     // Mock email API requests only.
-    await page.route('**://localhost:8082/api/emails**', async (route) => {
+    await page.route(/\/api\/emails(?:\?.*)?$/, async (route) => {
         await route.fulfill({
             status: 200,
             contentType: 'application/json',
@@ -64,6 +64,21 @@ test('logs in successfully and opens dashboard', async ({ page }) => {
         console.log('REQUEST FAILED:', request.url(), request.failure()?.errorText)
     })
 
+    page.on('response', async (response) => {
+        const request = response.request()
+
+        if (
+            request.resourceType() === 'script' &&
+            response.headers()['content-type']?.includes('application/json')
+        ) {
+            console.log('JS MODULE RETURNED JSON:', response.url())
+            console.log('STATUS:', response.status())
+            console.log(
+                'BODY:',
+                (await response.text()).slice(0, 500)
+            )
+        }
+    })
     await page.goto('/login')
 
     await expect(
