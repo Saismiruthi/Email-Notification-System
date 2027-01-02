@@ -153,7 +153,8 @@ public class SecurityConfig {
         configuration.setAllowedOrigins(List.of(
                 "http://localhost:5173",
                 "http://127.0.0.1:5173",
-                "http://localhost:3000"
+                "http://localhost:3000",
+		"https://email-notification-frontend.onrender.com"
         ));
 
         configuration.setAllowedMethods(List.of(
