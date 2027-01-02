@@ -1,7 +1,7 @@
 
 import { MantineProvider } from '@mantine/core'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen,  } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -40,6 +40,10 @@ describe('AppShellLayout profile menu', () => {
                                     element={<div>Dashboard</div>}
                                 />
                                 <Route
+                                    path="/templates"
+                                    element={<div>Templates page</div>}
+                                />
+                                <Route
                                     path="/profile"
                                     element={<div>Profile page</div>}
                                 />
@@ -62,7 +66,6 @@ describe('AppShellLayout profile menu', () => {
         return queryClient
     }
 
-
     it('opens and displays authenticated account information', async () => {
         const user = userEvent.setup()
         renderLayout()
@@ -81,14 +84,61 @@ describe('AppShellLayout profile menu', () => {
             screen.getAllByText('ADMIN').length,
         ).toBeGreaterThan(0)
 
-        const menu = document.querySelector('[data-menu-dropdown="true"]')
+        const menu = document.querySelector(
+            '[data-menu-dropdown="true"]',
+        )
 
         expect(menu).not.toBeNull()
-
         expect(menu).toHaveTextContent('Profile')
         expect(menu).toHaveTextContent('Account Details')
     })
 
+    it('navigates to a workspace page when a navigation item is clicked', async () => {
+        const user = userEvent.setup()
+        renderLayout()
+
+        await user.click(screen.getByText('Templates'))
+
+        expect(
+            await screen.findByText('Templates page'),
+        ).toBeInTheDocument()
+    })
+
+    it('navigates to the Profile page from the profile menu', async () => {
+        const user = userEvent.setup()
+        renderLayout()
+
+        await user.click(
+            screen.getByRole('button', {
+                name: 'Open profile menu',
+            }),
+        )
+
+        await user.click(await screen.findByText('Profile'))
+
+        expect(
+            await screen.findByText('Profile page'),
+        ).toBeInTheDocument()
+    })
+
+    it('navigates to Account Details from the profile menu', async () => {
+        const user = userEvent.setup()
+        renderLayout()
+
+        await user.click(
+            screen.getByRole('button', {
+                name: 'Open profile menu',
+            }),
+        )
+
+        await user.click(
+            await screen.findByText('Account Details'),
+        )
+
+        expect(
+            await screen.findByText('Account details page'),
+        ).toBeInTheDocument()
+    })
 
     it('signs out, clears the query cache, and redirects to login', async () => {
         const user = userEvent.setup()
@@ -100,9 +150,7 @@ describe('AppShellLayout profile menu', () => {
             }),
         )
 
-        await user.click(
-            await screen.findByText('Sign Out'),
-        )
+        await user.click(await screen.findByText('Sign Out'))
 
         expect(auth.logout).toHaveBeenCalledOnce()
         expect(queryClient.clear).toHaveBeenCalledOnce()
