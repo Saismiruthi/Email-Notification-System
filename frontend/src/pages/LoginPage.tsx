@@ -42,8 +42,7 @@ export function LoginPage() {
         const destination = (
             location.state as { from?: { pathname?: string } } | null
         )?.from?.pathname
-      navigate(destination ?? '/dashboard', { replace: true })
-    } catch (error) {
+        await navigate(destination ?? '/dashboard', { replace: true })    } catch (error) {
       const apiError = (error as AxiosError<ApiErrorResponse>).response?.data
       setServerError(apiError?.message ?? 'Unable to sign in. Check your connection and try again.')
     }

@@ -49,7 +49,7 @@ export function AppShellLayout() {
             await logout()
         } finally {
             queryClient.clear()
-            navigate('/login', { replace: true })
+            await navigate('/login', { replace: true })
         }
     }
 
@@ -60,8 +60,8 @@ export function AppShellLayout() {
       leftSection={<Icon size={18} />}
       active={location.pathname === path}
       onClick={() => {
-        navigate(path)
-        close()
+          void navigate(path)
+          close()
       }}
       styles={{
         root: {
@@ -133,14 +133,12 @@ export function AppShellLayout() {
                 <Menu.Divider />
                 <Menu.Item
                   leftSection={<UserRound size={16} />}
-                  onClick={() => navigate('/profile')}
-                >
+                  onClick={() => void navigate('/profile')}                >
                   Profile
                 </Menu.Item>
                 <Menu.Item
                   leftSection={<Settings size={16} />}
-                  onClick={() => navigate('/account-details')}
-                >
+                  onClick={() => void navigate('/account-details')}                >
                   Account Details
                 </Menu.Item>
                 <Menu.Divider />

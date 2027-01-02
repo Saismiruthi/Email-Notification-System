@@ -3,7 +3,8 @@ import { Notifications } from '@mantine/notifications'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { MailAssistantPage, detectAssistantIntent } from './MailAssistantPage'
+import { MailAssistantPage } from './MailAssistantPage'
+import { detectAssistantIntent } from './assistant-intent'
 
 const analyticsApi = vi.hoisted(() => ({
   getAnalyticsSummary: vi.fn(),

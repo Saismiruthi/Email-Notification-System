@@ -18,7 +18,7 @@ import {
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { RefreshCw } from 'lucide-react'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
 import {
@@ -54,17 +54,16 @@ export function EmailHistoryPage() {
         (string | undefined)[]
     >([])
 
-    const [selectedId, setSelectedId] = useState<number | null>(null)
+    // Initialize the selected email from the URL without an effect.
+    const [selectedId, setSelectedId] = useState<number | null>(() => {
+        const emailId = Number(params.get('emailId'))
 
-    const initialEmailId = Number(params.get('emailId'))
+        return Number.isSafeInteger(emailId) && emailId > 0
+            ? emailId
+            : null
+    })
 
-    useEffect(() => {
-        if (initialEmailId > 0) {
-            setSelectedId(initialEmailId)
-        }
-    }, [initialEmailId])
-
-    // Reset pagination whenever a filter changes
+    // Reset pagination whenever a filter changes.
     const resetPagination = () => {
         setCursor(undefined)
         setPreviousCursors([])
@@ -125,7 +124,7 @@ export function EmailHistoryPage() {
 
     const applyFilters = () => {
         resetPagination()
-        historyQuery.refetch()
+        void historyQuery.refetch()
     }
 
     const goToNextPage = () => {
@@ -152,47 +151,40 @@ export function EmailHistoryPage() {
     }
 
     const refresh = () => {
-        historyQuery.refetch()
+        void historyQuery.refetch()
 
         if (selectedId !== null) {
-            detailQuery.refetch()
+            void detailQuery.refetch()
         }
     }
 
-    const detailActions = useMemo(() => {
-        if (!detailQuery.data) return null
+    // Render actions directly instead of memoizing JSX.
+    const detail = detailQuery.data
 
-        return detailQuery.data.status === 'QUEUED'
+    const detailActions = !detail
+        ? null
+        : detail.status === 'QUEUED'
             ? (
                 <Button
                     size="xs"
                     color="red"
                     loading={cancelMutation.isPending}
-                    onClick={() =>
-                        cancelMutation.mutate(detailQuery.data.id)
-                    }
+                    onClick={() => cancelMutation.mutate(detail.id)}
                 >
                     Cancel
                 </Button>
             )
-            : detailQuery.data.status === 'FAILED'
+            : detail.status === 'FAILED'
                 ? (
                     <Button
                         size="xs"
                         loading={retryMutation.isPending}
-                        onClick={() =>
-                            retryMutation.mutate(detailQuery.data.id)
-                        }
+                        onClick={() => retryMutation.mutate(detail.id)}
                     >
                         Retry
                     </Button>
                 )
                 : null
-    }, [
-        cancelMutation.isPending,
-        detailQuery.data,
-        retryMutation.isPending,
-    ])
 
     return (
         <Stack gap="lg">
@@ -296,7 +288,7 @@ export function EmailHistoryPage() {
                 <Alert color="red" title="Unable to load email history">
                     <Button
                         size="xs"
-                        onClick={() => historyQuery.refetch()}
+                        onClick={() => void historyQuery.refetch()}
                     >
                         Retry
                     </Button>
@@ -392,54 +384,54 @@ export function EmailHistoryPage() {
                     </Alert>
                 )}
 
-                {detailQuery.data && (
+                {detail && (
                     <Stack>
                         <Title order={3}>
-                            {detailQuery.data.subject}
+                            {detail.subject}
                         </Title>
 
-                        <StatusBadge status={detailQuery.data.status} />
+                        <StatusBadge status={detail.status} />
 
                         <Text>
                             <strong>Recipient:</strong>{' '}
-                            {detailQuery.data.recipient}
+                            {detail.recipient}
                         </Text>
 
                         <Text>
                             <strong>Attempts:</strong>{' '}
-                            {detailQuery.data.attemptCount}
+                            {detail.attemptCount}
                         </Text>
 
                         <Text>
                             <strong>Retry count:</strong>{' '}
-                            {detailQuery.data.retryCount}
+                            {detail.retryCount}
                         </Text>
 
                         <Text>
                             <strong>Created:</strong>{' '}
-                            {formatDate(detailQuery.data.createdAt)}
+                            {formatDate(detail.createdAt)}
                         </Text>
 
                         <Text>
                             <strong>Updated:</strong>{' '}
-                            {formatDate(detailQuery.data.updatedAt)}
+                            {formatDate(detail.updatedAt)}
                         </Text>
 
                         <Text>
                             <strong>Sent:</strong>{' '}
-                            {formatDate(detailQuery.data.sentAt)}
+                            {formatDate(detail.sentAt)}
                         </Text>
 
-                        {detailQuery.data.lastError && (
+                        {detail.lastError && (
                             <Alert color="red" title="Last error">
-                                {detailQuery.data.lastError}
+                                {detail.lastError}
                             </Alert>
                         )}
 
                         <iframe
                             title="Rendered email body"
                             sandbox=""
-                            srcDoc={detailQuery.data.renderedBody}
+                            srcDoc={detail.renderedBody}
                             style={{
                                 width: '100%',
                                 minHeight: 360,
