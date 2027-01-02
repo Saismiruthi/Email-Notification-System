@@ -4,11 +4,18 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Component;
-
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
 
+
 @Component
+@ConditionalOnProperty(
+        prefix = "app.mail",
+        name = "provider",
+        havingValue = "mailpit",
+        matchIfMissing = true
+)
 @RequiredArgsConstructor
 public class MailpitProvider implements MailProvider {
 
